@@ -5,6 +5,8 @@ import '../models/models.dart';
 abstract class PosRepository {
   Listenable get changes;
 
+  bool get syncsAcrossDevices;
+
   Future<void> resetDemoData();
 
   Future<Staff?> login(String employeeCode, String pin);
