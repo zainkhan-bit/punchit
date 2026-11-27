@@ -26,6 +26,7 @@ punchit/
 │   │   ├── widgets/        <- Figma ke common widgets (ui_kit), order card
 │   │   └── screens/        <- server, kitchen/ aur admin/ screens
 │   └── test/               <- widget tests
+├── firestore.rules         <- Firestore security rules (console mein paste karni hain)
 ├── database/
 │   └── schema.sql          <- poora MySQL schema + sample data
 └── backend/
@@ -42,7 +43,25 @@ flutter test
 flutter run
 ```
 
-Abhi data **mock** hai, lekin phone mein save rehta hai (`shared_preferences`). App band kar ke kholne par orders aur changes wahi rehte hain. Demo data wapas chahiye to Settings mein "Reset demo data" dabao. Backend banne ke baad `main.dart` mein sirf repository wali ek line badalni hai.
+### Data aur sync (Firebase Firestore)
+
+- **Firebase laga ho to:** saare phones ek hi Firestore database use karte hain. Server ke phone se order lagao, kitchen ke phone par foran aa jata hai. Login screen par **"Live sync · Firebase"** likha aata hai.
+- **Firebase na ho ya internet na mile to:** app phone ka apna data (`shared_preferences`) use karti hai aur **"Demo mode · Offline"** dikhati hai. Is mode mein har phone ka data alag hai.
+- Har change Firestore **transaction** mein hota hai: taaza data parho, rule check karo, phir likho. Is liye do phone ek saath ek hi table par order nahi laga sakte, aur order number nahi takrate.
+- Poora data ek document (`punchit/state`) mein hai. Ek document ki limit 1 MB hai, yani taqreeban 1000 orders. Demo ke baad Settings mein "Reset demo data" dabao, ye sab phones par lagta hai.
+
+**Firebase setup (ek dafa):**
+
+1. [console.firebase.google.com](https://console.firebase.google.com) par project banao, phir Build -> Firestore Database -> Create database (location `asia-south1`).
+2. Firestore -> **Rules** tab mein repo ki `firestore.rules` file ka text paste kar ke Publish karo.
+3. `app` folder mein:
+   ```bash
+   dart pub global activate flutterfire_cli
+   flutterfire configure
+   ```
+   Ye `lib/firebase_options.dart` ko asli settings se badal deti hai. Phir `flutter run`.
+
+> Rules sirf demo ke liye khule hain: jis ke paas app ho wo data parh/likh sakta hai, aur staff PIN bhi isi document mein hain. Asli restaurant ke liye Firebase Auth aur PIN hash lagana zaroori hai.
 
 ---
 
@@ -98,7 +117,10 @@ Abhi data **mock** hai, lekin phone mein save rehta hai (`shared_preferences`). 
 | `widgets/order_card.dart` | Order card (server, kitchen, history) |
 | `widgets/admin_widgets.dart` | Panel ke common dialogs, validators |
 | `data/pos_repository.dart` | Interface: screens sirf isse data lete hain |
-| `data/mock_pos_repository.dart` | Dummy data (wohi jo `schema.sql` mein hai) + demo orders |
+| `data/mock_pos_repository.dart` | Dummy data (wohi jo `schema.sql` mein hai) + demo orders, saare rules yahin hain |
+| `data/firestore_pos_repository.dart` | Firestore sync: har change transaction mein, listener se baqi phones update |
+| `data/local_store.dart` | Phone mein data save (`shared_preferences`) |
+| `firebase_options.dart` | `flutterfire configure` se banti hai (abhi placeholder) |
 | `providers/order_provider.dart` | Current order ki state (cart, table, server) |
 | `models/models.dart` | Saare models (`PlacedOrder` bhi) + `fromJson` |
 
@@ -147,4 +169,4 @@ App includes a built-in `MobileFrameWrapper` inside `main.dart`. When running on
 
 ## AI assistance
 
-UI redesign (animations, 3D effects) aur data persistence mein Claude (AI) se madad li gayi.
+UI redesign (animations, 3D effects), data persistence aur Firebase sync mein Claude (AI) se madad li gayi.
