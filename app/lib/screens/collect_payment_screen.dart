@@ -24,6 +24,7 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
   final _cashCtrl = TextEditingController();
   final _refCtrl = TextEditingController();
   final _discountCtrl = TextEditingController();
+  String? _preset;
   bool _paying = false;
   String? _error;
 
@@ -87,6 +88,7 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
   void _applyDiscountPercent(double percent) {
     final discountVal = (_order.subtotal * (percent / 100)).roundToDouble();
     setState(() {
+      _preset = percent == 0 ? null : '${percent.toStringAsFixed(0)}%';
       _discountCtrl.text = percent == 0 ? '' : discountVal.toStringAsFixed(0);
       _onMethodChanged(_methodIndex);
     });
@@ -94,6 +96,7 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
 
   void _applyFlatDiscount(double amount) {
     setState(() {
+      _preset = 'Rs ${amount.toStringAsFixed(0)}';
       _discountCtrl.text = amount.toStringAsFixed(0);
       _onMethodChanged(_methodIndex);
     });
@@ -192,7 +195,7 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
                     controller: _discountCtrl,
                     hint: '0',
                     keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() => _preset = null),
                   ),
                   const SizedBox(height: 8),
                   SingleChildScrollView(
@@ -201,31 +204,31 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
                       children: [
                         _DiscountChip(
                           label: 'No Discount',
-                          selected: _discount == 0,
+                          selected: _preset == null && _discount == 0,
                           onTap: () => _applyDiscountPercent(0),
                         ),
                         const SizedBox(width: 6),
                         _DiscountChip(
                           label: '5% OFF',
-                          selected: (_discount - (_order.subtotal * 0.05).roundToDouble()).abs() < 1 && _discount > 0,
+                          selected: _preset == '5%',
                           onTap: () => _applyDiscountPercent(5),
                         ),
                         const SizedBox(width: 6),
                         _DiscountChip(
                           label: '10% OFF',
-                          selected: (_discount - (_order.subtotal * 0.10).roundToDouble()).abs() < 1 && _discount > 0,
+                          selected: _preset == '10%',
                           onTap: () => _applyDiscountPercent(10),
                         ),
                         const SizedBox(width: 6),
                         _DiscountChip(
                           label: '15% OFF',
-                          selected: (_discount - (_order.subtotal * 0.15).roundToDouble()).abs() < 1 && _discount > 0,
+                          selected: _preset == '15%',
                           onTap: () => _applyDiscountPercent(15),
                         ),
                         const SizedBox(width: 6),
                         _DiscountChip(
                           label: 'Rs 100 OFF',
-                          selected: _discount == 100,
+                          selected: _preset == 'Rs 100',
                           onTap: () => _applyFlatDiscount(100),
                         ),
                       ],
