@@ -170,10 +170,10 @@ class MyBadge extends StatelessWidget {
       child: const Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.check_circle, color: Colors.green, size: 14),
+          Icon(Icons.smartphone, color: Colors.green, size: 14),
           SizedBox(width: 4),
           Text(
-            'POS System Online',
+            'Demo mode · Offline',
             style: TextStyle(
               color: Colors.green,
               fontWeight: FontWeight.bold,
