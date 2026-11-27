@@ -1,18 +1,21 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_theme.dart';
+import 'data/firestore_pos_repository.dart';
 import 'data/local_store.dart';
 import 'data/mock_pos_repository.dart';
 import 'data/pos_repository.dart';
+import 'firebase_options.dart';
 import 'providers/order_provider.dart';
 import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final prefs = await SharedPreferences.getInstance();
-  final repo = MockPosRepository(store: SharedPrefsStore(prefs));
+  final repo = await openRepository();
 
   runApp(
     MultiProvider(
@@ -23,6 +26,19 @@ Future<void> main() async {
       child: const PunchItApp(),
     ),
   );
+}
+
+Future<PosRepository> openRepository() async {
+  try {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+    final repo = FirestorePosRepository(FirebaseFirestore.instance);
+    await repo.start().timeout(const Duration(seconds: 10));
+    return repo;
+  } catch (e) {
+    debugPrint('Firebase nahi chala, phone ka local data use ho raha hai: $e');
+    final prefs = await SharedPreferences.getInstance();
+    return MockPosRepository(store: SharedPrefsStore(prefs));
+  }
 }
 
 /// Root application widget configuring Theme, Navigation & Responsive Frame.
