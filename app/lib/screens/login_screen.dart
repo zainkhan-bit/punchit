@@ -160,22 +160,24 @@ class MyBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final live = context.read<PosRepository>().syncsAcrossDevices;
+    final color = live ? Colors.green : Colors.orange.shade800;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F5E9),
+        color: live ? const Color(0xFFE8F5E9) : const Color(0xFFFFF3E0),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.green, width: 1.2),
+        border: Border.all(color: color, width: 1.2),
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.smartphone, color: Colors.green, size: 14),
-          SizedBox(width: 4),
+          Icon(live ? Icons.cloud_done : Icons.smartphone, color: color, size: 14),
+          const SizedBox(width: 4),
           Text(
-            'Demo mode · Offline',
+            live ? 'Live sync · Firebase' : 'Demo mode · Offline',
             style: TextStyle(
-              color: Colors.green,
+              color: color,
               fontWeight: FontWeight.bold,
               fontSize: 11,
             ),
