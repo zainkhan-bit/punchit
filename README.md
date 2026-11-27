@@ -42,7 +42,7 @@ flutter test
 flutter run
 ```
 
-Abhi data **mock** hai (memory mein). App band karne pe naye orders aur changes reset ho jate hain. Backend banne ke baad `main.dart` mein sirf repository wali ek line badalni hai.
+Abhi data **mock** hai, lekin phone mein save rehta hai (`shared_preferences`). App band kar ke kholne par orders aur changes wahi rehte hain. Demo data wapas chahiye to Settings mein "Reset demo data" dabao. Backend banne ke baad `main.dart` mein sirf repository wali ek line badalni hai.
 
 ---
 
@@ -143,3 +143,8 @@ Abhi data **mock** hai (memory mein). App band karne pe naye orders aur changes 
 
 App includes a built-in `MobileFrameWrapper` inside `main.dart`. When running on desktop (Windows, macOS, Linux) or Web browsers, the UI is automatically centered and framed inside a sleek 450px mobile device container with dark elevation, while rendering natively full-screen on physical mobile phones.
 
+---
+
+## AI assistance
+
+UI redesign (animations, 3D effects) aur data persistence mein Claude (AI) se madad li gayi.
