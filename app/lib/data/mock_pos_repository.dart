@@ -9,8 +9,13 @@ import 'pos_repository.dart';
 
 class MockPosRepository implements PosRepository {
   final LocalStore? _store;
+  final Duration _delay;
 
-  MockPosRepository({LocalStore? store}) : _store = store {
+  MockPosRepository({
+    LocalStore? store,
+    Duration latency = const Duration(milliseconds: 250),
+  })  : _store = store,
+        _delay = latency {
     final saved = store?.read();
     if (saved != null) {
       try {
@@ -20,7 +25,6 @@ class MockPosRepository implements PosRepository {
       }
     }
   }
-  static const _delay = Duration(milliseconds: 250);
 
   int _nextId = 1000;
   int _newId() => _nextId++;
@@ -31,6 +35,11 @@ class MockPosRepository implements PosRepository {
 
   @override
   Listenable get changes => _revision;
+
+  @override
+  bool get syncsAcrossDevices => false;
+
+  String exportJson() => jsonEncode(_snapshot());
 
   void _changed() {
     _revision.value++;
@@ -70,7 +79,7 @@ class MockPosRepository implements PosRepository {
         'items': [
           for (final c in o.items)
             {
-              'item': _menuItemJson(c.item),
+              'item': c.item.toJson(),
               'modifiers': c.modifiers.map((m) => m.toJson()).toList(),
               'quantity': c.quantity,
               'note': c.note,

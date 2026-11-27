@@ -26,6 +26,8 @@ class SharedPrefsStore implements LocalStore {
 class MemoryStore implements LocalStore {
   String? _value;
 
+  MemoryStore([this._value]);
+
   @override
   String? read() => _value;
 
