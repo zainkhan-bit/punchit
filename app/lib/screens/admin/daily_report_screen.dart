@@ -21,33 +21,44 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   int _busyTables = 0;
   int _totalTables = 0;
   bool _loading = true;
+  late final Listenable _changes;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _changes = context.read<PosRepository>().changes;
+      _changes.addListener(_load);
+      _load();
+    });
+  }
+
+  @override
+  void dispose() {
+    if (mounted) {
+      try {
+        _changes.removeListener(_load);
+      } catch (_) {}
+    }
+    super.dispose();
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final orders = await repo.getOrders();
-    final halls = await repo.getHalls();
-    final tables = [for (final h in halls) ...await repo.getTables(h.id)];
-    if (!mounted) return;
-    final now = DateTime.now();
-    setState(() {
-      _paid = orders.where((o) {
-        final d = o.closedAt;
-        return o.isPaid &&
-            d != null &&
-            d.year == now.year &&
-            d.month == now.month &&
-            d.day == now.day;
-      }).toList();
-      _totalTables = tables.length;
-      _busyTables = tables.where((t) => t.status != TableStatus.free).length;
-      _loading = false;
-    });
+    try {
+      final repo = context.read<PosRepository>();
+      final orders = await repo.getOrders();
+      final halls = await repo.getHalls();
+      final tables = [for (final h in halls) ...await repo.getTables(h.id)];
+      if (!mounted) return;
+      setState(() {
+        _paid = orders.where((o) => o.isPaid).toList();
+        _totalTables = tables.length;
+        _busyTables = tables.where((t) => t.status != TableStatus.free).length;
+        _loading = false;
+      });
+    } catch (e, st) {
+      debugPrint('DailyReportScreen load error: $e\n$st');
+    }
   }
 
   double get _sales => _paid.fold(0.0, (sum, o) => sum + o.total);
