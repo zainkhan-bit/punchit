@@ -38,9 +38,13 @@ void main() {
     expect(find.text('#998 / Main Hall · T2'), findsOneWidget);
     await tapText(t, 'Handed over');
     expect(find.text('#999 / Takeaway · Usman'), findsNothing);
+    await t.tap(find.byIcon(Icons.menu));
+    await t.pumpAndSettle();
     await tapText(t, 'Sign out');
+    await t.pumpAndSettle();
     expect(find.text('Sign out karna hai?'), findsOneWidget);
     await tapText(t, 'Haan, sign out');
+    await t.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
   });
 
@@ -62,6 +66,8 @@ void main() {
     expect(find.textContaining('ab unavailable hai'), findsOneWidget);
 
     await tapText(t, 'Reports');
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
     expect(find.text('Daily report'), findsOneWidget);
     expect(find.text('Cash · 1 orders'), findsOneWidget);
     await tapText(t, 'Order history');
