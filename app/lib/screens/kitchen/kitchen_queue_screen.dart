@@ -7,9 +7,10 @@ import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../providers/order_provider.dart';
-import '../../widgets/app_drawer.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/sign_out_dialog.dart';
 import '../../widgets/ui_kit.dart';
+import '../login_screen.dart';
 
 class KitchenQueueScreen extends StatefulWidget {
   const KitchenQueueScreen({super.key});
@@ -87,6 +88,15 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   }
 
   Future<void> _onNav(int i) async {
+    if (i == 2) {
+      if (!await confirmSignOut(context) || !mounted) return;
+      context.read<OrderProvider>().logout();
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+        (_) => false,
+      );
+      return;
+    }
     setState(() {
       _tab = i;
       _banner = null;
@@ -100,7 +110,6 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
     final shown = _tab == 0 ? _inProgress : _ready;
 
     return Scaffold(
-      drawer: const AppDrawer(),
       bottomNavigationBar: RoleBottomNav(
         items: kitchenNavItems,
         currentIndex: _tab,
@@ -114,7 +123,6 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
               subtitle: 'Kitchen · ${staff?.name ?? ''}'
                   '${_lastUpdated == null ? '' : ' · Updated ${timeLabel(_lastUpdated!)}'}',
               showBack: false,
-              showDrawer: true,
               trailing: IconButton(
                 tooltip: 'Refresh',
                 icon: const Icon(Icons.refresh),
@@ -231,7 +239,6 @@ class _TicketCard extends StatelessWidget {
     };
 
     return InfoCard(
-      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

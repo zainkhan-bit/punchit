@@ -5,14 +5,13 @@ import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../providers/order_provider.dart';
-import '../../widgets/app_drawer.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/sign_out_dialog.dart';
 import '../../widgets/ui_kit.dart';
+import '../login_screen.dart';
 import '../order_type_screen.dart';
 import 'daily_report_screen.dart';
-import 'inventory_screen.dart';
 import 'manager_nav.dart';
-import 'super_admin_screen.dart';
 import 'products_screen.dart';
 import 'restaurant_settings_screen.dart';
 import 'staff_screen.dart';
@@ -80,12 +79,20 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     _load();
   }
 
+  Future<void> _logout() async {
+    if (!await confirmSignOut(context) || !mounted) return;
+    context.read<OrderProvider>().logout();
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final staff = context.watch<OrderProvider>().loggedInStaff;
 
     return Scaffold(
-      drawer: const AppDrawer(),
       bottomNavigationBar: RoleBottomNav(
         items: managerNavItems,
         currentIndex: 0,
@@ -97,13 +104,31 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              ScreenHeader(
-                title: 'Restaurant overview',
-                subtitle: '${staff?.name ?? ''} · ${staff == null ? '' : StaffRoles.label(staff.role)} · Today',
-                showBack: false,
-                showDrawer: true,
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Restaurant overview',
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '${staff?.name ?? ''} · ${staff == null ? '' : StaffRoles.label(staff.role)} · Today',
+                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Logout',
+                    icon: const Icon(Icons.logout),
+                    onPressed: _logout,
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
               FadeSlideIn(
                 child: HeroCard(
                   icon: Icons.bar_chart,
@@ -168,15 +193,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               FadeSlideIn(
                 index: 5,
                 child: ListRowCard(
-                  title: 'Inventory & procurement',
-                  subtitle: 'Stock items, wastage tracking & suppliers',
-                  onTap: () => _open(const InventoryScreen()),
-                ),
-              ),
-              const SizedBox(height: 10),
-              FadeSlideIn(
-                index: 6,
-                child: ListRowCard(
                   title: 'Daily reports',
                   subtitle: 'Sales, payments aur order history',
                   onTap: () => _open(const DailyReportScreen()),
@@ -184,24 +200,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               ),
               const SizedBox(height: 10),
               FadeSlideIn(
-                index: 7,
+                index: 6,
                 child: ListRowCard(
                   title: 'Restaurant settings',
                   subtitle: 'Tables, stations, tax aur toppings',
                   onTap: () => _open(const RestaurantSettingsScreen()),
                 ),
               ),
-              if (staff?.role == StaffRoles.superAdmin || staff?.role == StaffRoles.owner) ...[
-                const SizedBox(height: 10),
-                FadeSlideIn(
-                  index: 8,
-                  child: ListRowCard(
-                    title: 'Super Admin & SaaS Dashboard',
-                    subtitle: 'Multi-tenant management & subscription billing',
-                    onTap: () => _open(const SuperAdminScreen()),
-                  ),
-                ),
-              ],
             ],
           ),
         ),
