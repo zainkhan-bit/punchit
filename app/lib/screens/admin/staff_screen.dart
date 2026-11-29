@@ -21,15 +21,10 @@ class _StaffScreenState extends State<StaffScreen> {
   bool _loading = true;
 
   static const _permissions = {
-    StaffRoles.superAdmin: 'Full SaaS platform & tenant management',
-    StaffRoles.owner: 'Full restaurant ownership & settings',
-    StaffRoles.manager: 'Menu, staff, settings aur reports',
-    StaffRoles.waiter: 'Orders, tables aur payment lena',
     StaffRoles.server: 'Orders, tables aur payment lena',
     StaffRoles.kitchen: 'Kitchen queue aur ready status',
-    StaffRoles.cashier: 'Cash, card, discount & bill receipts',
-    StaffRoles.inventoryManager: 'Supplies, stock & purchase orders',
-    StaffRoles.accountant: 'Expenses, daily sales & financial audit',
+    StaffRoles.manager: 'Menu, staff, settings aur reports',
+    StaffRoles.owner: 'Manager wale sab kaam',
   };
 
   @override
