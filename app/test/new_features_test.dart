@@ -79,11 +79,18 @@ void main() {
     expect(find.text('- Rs 50'), findsOneWidget);
     await tapText(t, 'Back to home');
 
+    await t.tap(find.byIcon(Icons.menu));
+    await t.pumpAndSettle();
     await tapText(t, 'Sign out');
+    await t.pumpAndSettle();
     await tapText(t, 'Nahi');
     expect(find.textContaining('Hello, Ali'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.menu));
+    await t.pumpAndSettle();
     await tapText(t, 'Sign out');
+    await t.pumpAndSettle();
     await tapText(t, 'Haan, sign out');
+    await t.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
   });
 
@@ -95,7 +102,11 @@ void main() {
     await t.pump(const Duration(seconds: 16));
     await t.pumpAndSettle();
     expect(find.textContaining('Updated '), findsOneWidget);
+    await t.tap(find.byIcon(Icons.menu));
+    await t.pumpAndSettle();
     await tapText(t, 'Sign out');
+    await t.pumpAndSettle();
     await tapText(t, 'Haan, sign out');
+    await t.pumpAndSettle();
   });
 }
