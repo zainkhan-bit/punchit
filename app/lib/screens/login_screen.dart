@@ -79,11 +79,11 @@ class _LoginScreenState extends State<LoginScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   const Text(
-                    'PunchIt',
+                    'PunchIt Fusion',
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                   ),
                   const Text(
-                    'RESTAURANT WORKSPACE',
+                    'RESTAURANT SAAS WORKSPACE',
                     style: TextStyle(
                       fontSize: 11,
                       letterSpacing: 1,
@@ -138,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   if (_error != null) NoteBanner(text: _error!, type: NoteType.error),
                   const SizedBox(height: 12),
                   const Text(
-                    'Demo: S101 Server · K101 Kitchen · M201 Manager · O301 Owner · PIN 1234',
+                    'Demo PIN 1234: S101 Waiter · K101 Kitchen · C101 Cashier · M201 Manager · O301 Owner · SA100 Super Admin · I101 Inventory · A101 Accountant',
                     style: TextStyle(fontSize: 11, color: AppColors.textSecondary),
                   ),
                 ],
