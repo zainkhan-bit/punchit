@@ -2,36 +2,11 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions
-    function isAuthenticated() {
-      return request.auth != null;
+    match /punchit/state {
+      allow read, write: if true;
     }
-
-    function isStaff(tenantId) {
-      return isAuthenticated() && request.auth.token.tenant_id == tenantId;
-    }
-
-    function isAdmin(tenantId) {
-      return isAuthenticated() &&
-             request.auth.token.tenant_id == tenantId &&
-             request.auth.token.role in ['owner', 'manager', 'super_admin'];
-    }
-
-    // Default deny for all documents
     match /{document=**} {
       allow read, write: if false;
-    }
-
-    // Tenant-isolated state sync document rules
-    match /tenants/{tenantId}/state/{docId} {
-      allow read: if isStaff(tenantId);
-      allow write: if isStaff(tenantId);
-    }
-
-    // Single demo state document (requires authenticated staff in production)
-    match /punchit/state {
-      allow read, write: if isAuthenticated();
     }
   }
 }

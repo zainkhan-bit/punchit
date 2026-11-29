@@ -5,7 +5,6 @@ import '../core/app_theme.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
-import '../widgets/app_drawer.dart';
 import '../widgets/motion.dart';
 import '../widgets/order_card.dart';
 import '../widgets/ui_kit.dart';
@@ -80,7 +79,6 @@ class _OrderTypeScreenState extends State<OrderTypeScreen> {
     final isAdmin = staff?.isAdmin ?? false;
 
     return Scaffold(
-      drawer: const AppDrawer(),
       bottomNavigationBar: RoleBottomNav(
         items: serverNavItems,
         currentIndex: 0,
@@ -92,13 +90,34 @@ class _OrderTypeScreenState extends State<OrderTypeScreen> {
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              ScreenHeader(
-                title: 'Hello, ${staff?.name ?? ''}',
-                subtitle: '${longDateLabel(DateTime.now())} · ${staff == null ? '' : StaffRoles.label(staff.role)}',
-                showBack: isAdmin,
-                showDrawer: true,
+              FadeSlideIn(
+                child: Row(
+                children: [
+                  if (isAdmin)
+                    IconButton(
+                      tooltip: 'Manager panel',
+                      icon: const Icon(Icons.chevron_left),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Hello, ${staff?.name ?? ''}',
+                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '${longDateLabel(DateTime.now())} · ${staff == null ? '' : StaffRoles.label(staff.role)}',
+                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 20),
               const FadeSlideIn(
                 index: 1,
                 child: HeroCard(

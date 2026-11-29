@@ -41,51 +41,25 @@ Future<PosRepository> openRepository() async {
   }
 }
 
-/// Root application widget configuring Theme, Navigation & Responsive Multi-Device Frame.
+/// Root application widget configuring Theme, Navigation & Responsive Frame.
 class PunchItApp extends StatelessWidget {
   const PunchItApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PunchIt Fusion SaaS',
+      title: 'PunchIt',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
-      darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      // Wrap desktop/web window in a mobile frame layout
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        // Adaptive desktop multi-pane container when screen is wide, retaining phone frame for compact viewports
-        if (media.size.width > 900) {
+        if (media.size.width > 500) {
           return Container(
-            color: const Color(0xFF0D1411),
+            color: const Color(0xFF1A1A1A),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1400, maxHeight: 1000),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black38,
-                        blurRadius: 32,
-                        spreadRadius: 8,
-                      ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: child,
-                ),
-              ),
-            ),
-          );
-        } else if (media.size.width > 500) {
-          return Container(
-            color: const Color(0xFF0D1411),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480, maxHeight: 920),
+                constraints: const BoxConstraints(maxWidth: 450, maxHeight: 900),
                 child: Container(
                   decoration: BoxDecoration(
                     color: Theme.of(context).scaffoldBackgroundColor,
