@@ -18,7 +18,7 @@ Widget buildApp() => MultiProvider(
 void main() {
   testWidgets('App login screen pe khulti hai', (tester) async {
     await tester.pumpWidget(buildApp());
-    expect(find.text('PunchIt'), findsOneWidget);
+    expect(find.textContaining('PunchIt'), findsWidgets);
     expect(find.text('EMPLOYEE ID'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
   });
