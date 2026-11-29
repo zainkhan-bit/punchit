@@ -8,18 +8,37 @@ double _toDouble(dynamic v) => v == null ? 0 : double.parse(v.toString());
 bool _toBool(dynamic v) => v == true || v == 1 || v == '1';
 
 class StaffRoles {
+  static const superAdmin = 'super_admin';
+  static const owner = 'owner';
+  static const manager = 'manager';
+  static const waiter = 'waiter';
   static const server = 'server';
   static const kitchen = 'kitchen';
-  static const manager = 'manager';
-  static const owner = 'owner';
+  static const cashier = 'cashier';
+  static const inventoryManager = 'inventory_manager';
+  static const accountant = 'accountant';
 
-  static const all = [server, kitchen, manager, owner];
+  static const all = [
+    superAdmin,
+    owner,
+    manager,
+    waiter,
+    server,
+    kitchen,
+    cashier,
+    inventoryManager,
+    accountant,
+  ];
 
   static String label(String role) => switch (role) {
-    server => 'Server',
-    kitchen => 'Kitchen',
-    manager => 'Manager',
+    superAdmin => 'Super Admin',
     owner => 'Owner',
+    manager => 'Manager',
+    waiter || server => 'Server',
+    kitchen => 'Kitchen',
+    cashier => 'Cashier',
+    inventoryManager => 'Inventory Manager',
+    accountant => 'Accountant',
     _ => role,
   };
 }
@@ -39,7 +58,10 @@ class Staff {
     this.isActive = true,
   });
 
-  bool get isAdmin => role == StaffRoles.manager || role == StaffRoles.owner;
+  bool get isAdmin =>
+      role == StaffRoles.manager ||
+      role == StaffRoles.owner ||
+      role == StaffRoles.superAdmin;
 
   factory Staff.fromJson(Map<String, dynamic> j) => Staff(
     id: j['id'],
