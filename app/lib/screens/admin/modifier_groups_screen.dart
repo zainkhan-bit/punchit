@@ -5,6 +5,7 @@ import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 class ModifierGroupsScreen extends StatefulWidget {
   const ModifierGroupsScreen({super.key});
@@ -17,6 +18,7 @@ class _ModifierGroupsScreenState extends State<ModifierGroupsScreen> {
   List<ModifierGroup> _groups = [];
   Map<int, int> _usedBy = {};
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -25,26 +27,35 @@ class _ModifierGroupsScreenState extends State<ModifierGroupsScreen> {
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final groups = await repo.getModifierGroups();
-    final items = await repo.getMenuItems();
-    if (!mounted) return;
-    final used = <int, int>{};
-    for (final it in items) {
-      for (final g in it.modifierGroups) {
-        used[g.id] = (used[g.id] ?? 0) + 1;
+    try {
+      final repo = context.read<PosRepository>();
+      final groups = await repo.getModifierGroups();
+      final items = await repo.getMenuItems();
+      if (!mounted) return;
+      final used = <int, int>{};
+      for (final it in items) {
+        for (final g in it.modifierGroups) {
+          used[g.id] = (used[g.id] ?? 0) + 1;
+        }
       }
+      setState(() {
+        _groups = groups;
+        _usedBy = used;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
     }
-    setState(() {
-      _groups = groups;
-      _usedBy = used;
-      _loading = false;
-    });
   }
 
   String _rule(ModifierGroup g) {
-    final req = g.minSelect > 0 ? 'Zaroori' : 'Optional';
-    final sel = g.isSingle ? 'ek select' : 'max ${g.maxSelect} select';
+    final req = g.minSelect > 0 ? 'Required' : 'Optional';
+    final sel = g.isSingle ? 'Choose one' : 'Up to ${g.maxSelect} choices';
     return '$req · $sel';
   }
 
@@ -52,20 +63,20 @@ class _ModifierGroupsScreenState extends State<ModifierGroupsScreen> {
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
       builder: (_) => ModifierGroupFormScreen(existing: existing),
     ));
-    if (saved == true) _load();
+    if (mounted && saved == true) _load();
   }
 
   Future<void> _delete(ModifierGroup g) async {
     final used = _usedBy[g.id] ?? 0;
     final what = used > 0
-        ? '"${g.name}" ($used products se bhi hat jayega)'
+        ? '"${g.name}" (also removed from $used products)'
         : '"${g.name}"';
     if (!await confirmDelete(context, what)) return;
     if (!mounted) return;
     try {
       await context.read<PosRepository>().deleteModifierGroup(g.id);
       if (!mounted) return;
-      showMessage(context, '${g.name} delete ho gaya');
+      showMessage(context, '${g.name} deleted');
       _load();
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -77,24 +88,35 @@ class _ModifierGroupsScreenState extends State<ModifierGroupsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Toppings & Options')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(),
+        onPressed: _loading || _loadFailed ? null : () => _openForm(),
         icon: const Icon(Icons.add),
         label: const Text('Group'),
       ),
-      body: _loading
+      body: _loadFailed
+          ? Center(
+              child: FilledButton(
+                onPressed: _load,
+                child: const Text('Retry loading modifier groups'),
+              ),
+            )
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : _groups.isEmpty
               ? const EmptyHint(
                   icon: Icons.add_circle_outline,
-                  text: 'Koi topping group nahi.\ne.g. "Crust", "Extra Toppings"')
+                  text: 'No modifier groups yet')
               : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: 88),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.screenPadding, 8, AppDimensions.screenPadding, 88,
+                  ),
                   itemCount: _groups.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, i) {
                     final g = _groups[i];
                     final names = g.options.map((o) => o.name).join(', ');
-                    return ListTile(
+                    return InfoCard(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
                       onTap: () => _openForm(g),
                       title: Text(g.name),
                       subtitle: Text(
@@ -106,6 +128,7 @@ class _ModifierGroupsScreenState extends State<ModifierGroupsScreen> {
                       trailing: EditDeleteMenu(
                         onEdit: () => _openForm(g),
                         onDelete: () => _delete(g),
+                      ),
                       ),
                     );
                   },
@@ -159,7 +182,7 @@ class _ModifierGroupFormScreenState extends State<ModifierGroupFormScreen> {
       builder: (_) =>
           _OptionDialog(existing: index == null ? null : _options[index]),
     );
-    if (result == null) return;
+    if (!mounted || result == null) return;
     setState(() {
       if (index == null) {
         _options.add(result);
@@ -176,9 +199,10 @@ class _ModifierGroupFormScreenState extends State<ModifierGroupFormScreen> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     if (_options.isEmpty) {
-      setState(() => _error = 'Kam az kam 1 option add karo');
+      setState(() => _error = 'Add at least one option');
       return;
     }
     final max = _multiple ? int.parse(_max.text.trim()) : 1;
@@ -220,7 +244,7 @@ class _ModifierGroupFormScreenState extends State<ModifierGroupFormScreen> {
               controller: _name,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
-                labelText: 'Group naam',
+                labelText: 'Group name',
                 hintText: 'e.g. Crust, Extra Toppings, Drink Size',
               ),
               validator: V.req,
@@ -230,7 +254,7 @@ class _ModifierGroupFormScreenState extends State<ModifierGroupFormScreen> {
               segments: const [
                 ButtonSegment(
                     value: false,
-                    label: Text('Ek select'),
+                    label: Text('One choice'),
                     icon: Icon(Icons.radio_button_checked)),
                 ButtonSegment(
                     value: true,
@@ -246,23 +270,24 @@ class _ModifierGroupFormScreenState extends State<ModifierGroupFormScreen> {
                 controller: _max,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
-                  labelText: 'Maximum kitne select ho sakte hain',
+                  labelText: 'Maximum selections',
                 ),
                 validator: V.intMin(1),
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Zaroori (required)'),
+              title: const Text('Required'),
               subtitle: const Text(
-                  'ON = server ko kam az kam 1 select karna hi parega (e.g. Crust)'),
+                  'Staff must select at least one option.'),
               value: _required,
               onChanged: (v) => setState(() => _required = v),
             ),
             const Divider(height: 24),
-            Row(
+            Wrap(
+              spacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text('Options (${_options.length})', style: t.titleMedium),
-                const Spacer(),
                 TextButton.icon(
                   onPressed: () => _editOption(),
                   icon: const Icon(Icons.add),
@@ -353,7 +378,7 @@ class _OptionDialogState extends State<_OptionDialog> {
     super.initState();
     final o = widget.existing;
     _name = TextEditingController(text: o?.name ?? '');
-    _price = TextEditingController(text: (o?.price ?? 0).toStringAsFixed(0));
+    _price = TextEditingController(text: o?.price.toString() ?? '0');
   }
 
   @override
@@ -379,6 +404,7 @@ class _OptionDialogState extends State<_OptionDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.existing == null ? 'New Option' : 'Edit Option'),
       content: Form(
         key: _formKey,
@@ -389,7 +415,7 @@ class _OptionDialogState extends State<_OptionDialog> {
               controller: _name,
               autofocus: true,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Naam'),
+              decoration: const InputDecoration(labelText: 'Option name'),
               validator: V.req,
             ),
             const SizedBox(height: 12),

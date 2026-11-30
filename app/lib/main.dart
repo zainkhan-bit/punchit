@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,38 +13,132 @@ import 'data/pos_repository.dart';
 import 'firebase_options.dart';
 import 'providers/order_provider.dart';
 import 'screens/login_screen.dart';
+import 'widgets/ui_kit.dart';
 
-Future<void> main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  final repo = await openRepository();
-
-  runApp(
-    MultiProvider(
-      providers: [
-        Provider<PosRepository>.value(value: repo),
-        ChangeNotifierProvider(create: (_) => OrderProvider()),
-      ],
-      child: const PunchItApp(),
-    ),
-  );
+  runApp(const WorkspaceStartup());
 }
 
-Future<PosRepository> openRepository() async {
-  try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-    final repo = FirestorePosRepository(FirebaseFirestore.instance);
-    await repo.start().timeout(const Duration(seconds: 10));
-    return repo;
-  } catch (e) {
-    debugPrint('Firebase nahi chala, phone ka local data use ho raha hai: $e');
+Future<PosRepository> openRepository({
+  bool demoMode = const bool.fromEnvironment('PUNCHIT_DEMO_MODE'),
+}) async {
+  if (kDebugMode && demoMode) {
     final prefs = await SharedPreferences.getInstance();
     return MockPosRepository(store: SharedPrefsStore(prefs));
+  }
+
+  if (Firebase.apps.every((app) => app.name != '[DEFAULT]')) {
+    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  }
+  final repo = FirestorePosRepository(FirebaseFirestore.instance);
+  try {
+    await repo.start().timeout(const Duration(seconds: 10));
+    return repo;
+  } catch (_) {
+    await repo.dispose();
+    rethrow;
+  }
+}
+
+class WorkspaceStartup extends StatefulWidget {
+  const WorkspaceStartup({super.key, this.open = openRepository});
+
+  final Future<PosRepository> Function() open;
+
+  @override
+  State<WorkspaceStartup> createState() => _WorkspaceStartupState();
+}
+
+class _WorkspaceStartupState extends State<WorkspaceStartup> {
+  late Future<PosRepository> _repository;
+
+  @override
+  void initState() {
+    super.initState();
+    _repository = Future.sync(widget.open);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final attempt = _repository;
+    return FutureBuilder<PosRepository>(
+      future: attempt,
+      builder: (context, snapshot) {
+        if (snapshot.data case final repository?) {
+          return MultiProvider(
+            providers: [
+              Provider<PosRepository>.value(value: repository),
+              ChangeNotifierProvider(create: (_) => OrderProvider()),
+            ],
+            child: const PunchItApp(),
+          );
+        }
+        return PunchItApp(
+          home: Scaffold(
+            body: SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) => Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                      child: snapshot.connectionState != ConnectionState.done
+                          ? const Center(
+                              child: CircularProgressIndicator(
+                                semanticsLabel: 'Connecting to your workspace',
+                              ),
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    'Workspace unavailable',
+                                    style: Theme.of(context).textTheme.headlineSmall,
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'Check your connection and try again. '
+                                  'If this continues, contact your manager.',
+                                ),
+                                const SizedBox(height: 20),
+                                PrimaryButton(
+                                  label: 'Try again',
+                                  onPressed: () {
+                                    if (!identical(attempt, _repository)) return;
+                                    setState(() {
+                                      _repository = Future.sync(widget.open);
+                                    });
+                                  },
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
 /// Root application widget configuring Theme, Navigation & Responsive Multi-Device Frame.
 class PunchItApp extends StatelessWidget {
-  const PunchItApp({super.key});
+  const PunchItApp({
+    super.key,
+    this.home = const LoginScreen(),
+    this.themeMode = ThemeMode.light,
+  });
+
+  final Widget home;
+  final ThemeMode themeMode;
 
   @override
   Widget build(BuildContext context) {
@@ -52,7 +147,7 @@ class PunchItApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       builder: (context, child) {
         final media = MediaQuery.of(context);
         // Adaptive desktop multi-pane container when screen is wide, retaining phone frame for compact viewports
@@ -107,7 +202,7 @@ class PunchItApp extends StatelessWidget {
         }
         return child!;
       },
-      home: const LoginScreen(),
+      home: home,
     );
   }
 }

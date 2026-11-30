@@ -15,7 +15,23 @@ class FadeSlideIn extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => child;
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
+      child: child,
+      builder: (context, progress, child) => Opacity(
+        opacity: progress,
+        child: Transform.translate(
+          offset: Offset(0, offset.clamp(0, 8).toDouble() * (1 - progress)),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class AnimatedCount extends StatelessWidget {
@@ -68,7 +84,7 @@ class SkeletonBox extends StatelessWidget {
     super.key,
     required this.height,
     this.width,
-    this.radius = 16,
+    this.radius = AppDimensions.cardRadius,
   });
 
   @override
@@ -77,7 +93,7 @@ class SkeletonBox extends StatelessWidget {
       height: height,
       width: width ?? double.infinity,
       decoration: BoxDecoration(
-        color: AppColors.skeleton,
+        color: Theme.of(context).colorScheme.outlineVariant,
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -98,15 +114,19 @@ class SkeletonList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < count; i++)
-          Padding(
-            padding: EdgeInsets.only(bottom: spacing),
-            child: SkeletonBox(height: itemHeight),
-          ),
-      ],
+    return SingleChildScrollView(
+      primary: false,
+      physics: const NeverScrollableScrollPhysics(),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < count; i++)
+            Padding(
+              padding: EdgeInsets.only(bottom: spacing),
+              child: SkeletonBox(height: itemHeight),
+            ),
+        ],
+      ),
     );
   }
 }

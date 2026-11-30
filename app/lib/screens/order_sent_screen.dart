@@ -1,85 +1,114 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_theme.dart';
+import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
 import '../widgets/order_card.dart';
 import '../widgets/ui_kit.dart';
-import 'order_type_screen.dart';
 import 'server_nav.dart';
 
-class OrderSentScreen extends StatelessWidget {
-  final PlacedOrder order;
+class OrderSentScreen extends StatefulWidget {
+  final int orderId;
+  final OrderType type;
 
-  const OrderSentScreen({super.key, required this.order});
+  const OrderSentScreen({
+    super.key,
+    required this.orderId,
+    required this.type,
+  });
 
-  void _startAnother(BuildContext context) {
+  @override
+  State<OrderSentScreen> createState() => _OrderSentScreenState();
+}
+
+class _OrderSentScreenState extends State<OrderSentScreen> {
+  late Future<PlacedOrder?> _details;
+
+  @override
+  void initState() {
+    super.initState();
+    _details = _loadDetails();
+  }
+
+  Future<PlacedOrder?> _loadDetails() async {
+    final orders = await context.read<PosRepository>().getOrders();
+    return orders.where((order) => order.id == widget.orderId).firstOrNull;
+  }
+
+  Future<void> _startAnother() async {
     final nav = Navigator.of(context);
     final provider = context.read<OrderProvider>();
-    nav.popUntil(ModalRoute.withName(OrderTypeScreen.routeName));
-    nav.pushReplacement(OrderTypeScreen.route());
-    startNewOrder(nav, provider, order.type);
+    final type = widget.type;
+    await openServerTab(context, 0);
+    if (nav.mounted) await startNewOrder(nav, provider, type);
   }
 
   @override
   Widget build(BuildContext context) {
+    final attempt = _details;
+
     return Scaffold(
       body: SafeArea(
         child: Column(
           children: [
             ScreenHeader(
-              title: 'Order sent',
-              subtitle: 'Order #${order.id} · ${order.label}',
+              title: 'Order #${widget.orderId}',
+              subtitle: 'Sent to kitchen',
               onBack: () => openServerTab(context, 0),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.all(AppDimensions.screenPadding),
                 children: [
-                  SuccessCard(
-                    title: 'The kitchen has it.',
-                    message: '${order.itemCount} items kitchen ko bhej diye. '
-                        'Ready hone pe pata chal jayega.',
+                  const NoteBanner(
+                    text: 'Your order was saved and sent to the kitchen.',
+                    type: NoteType.success,
                   ),
                   const SizedBox(height: 12),
-                  OrderCard(order: order),
+                  FutureBuilder<PlacedOrder?>(
+                    future: attempt,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return const InfoCard(child: Text('Loading order details…'));
+                      }
+                      final order = snapshot.data;
+                      if (order != null) return OrderCard(order: order);
+                      return InfoCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('Order details are temporarily unavailable.'),
+                            TextButton(
+                              onPressed: () {
+                                if (!identical(attempt, _details)) return;
+                                final details = _loadDetails();
+                                setState(() {
+                                  _details = details;
+                                });
+                              },
+                              child: const Text('Reload details'),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 20),
-                  const Text(
-                    'What happens next',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 10),
-                  const ListRowCard(
-                    title: '01  Preparing',
-                    subtitle: 'Kitchen stations pe docket print hota hai',
-                  ),
-                  const SizedBox(height: 10),
-                  ListRowCard(
-                    title: order.isDineIn ? '02  Ready to serve' : '02  Pack for pickup',
-                    subtitle: order.isDineIn
-                        ? 'Items ready hon to table pe serve karo'
-                        : 'Pack kar ke customer ko do',
-                  ),
-                  const SizedBox(height: 10),
-                  const ListRowCard(
-                    title: '03  Collect payment',
-                    subtitle: 'Your orders se order khol kar payment lo',
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                children: [
                   PrimaryButton(
                     label: 'View active orders',
                     onPressed: () => openServerTab(context, 1),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   SecondaryButton(
-                    label: 'Start another order',
-                    onPressed: () => _startAnother(context),
+                    label: 'Back to dashboard',
+                    onPressed: () => openServerTab(context, 0),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: _startAnother,
+                    child: const Text('Start another order'),
                   ),
                 ],
               ),

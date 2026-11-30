@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:punchit_app/data/firestore_pos_repository.dart';
+import 'package:punchit_app/data/pos_repository.dart';
+import 'package:punchit_app/main.dart';
 import 'package:punchit_app/models/models.dart';
 
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
@@ -13,8 +18,8 @@ void main() {
 
   setUp(() async {
     db = FakeFirebaseFirestore();
-    server = FirestorePosRepository(db);
-    kitchen = FirestorePosRepository(db);
+    server = FirestorePosRepository(db, allowDemoData: true);
+    kitchen = FirestorePosRepository(db, allowDemoData: true);
     await server.start();
     await kitchen.start();
   });
@@ -120,4 +125,101 @@ void main() {
     await settle();
     expect((await kitchen.getOrders()).any((o) => o.id == id), isFalse);
   });
+
+  test('Default startup rejects missing workspace without seeding it', () async {
+    const path = 'tenants/test/state/unprovisioned';
+    final repository = FirestorePosRepository(db, path: path);
+    addTearDown(repository.dispose);
+
+    await expectLater(repository.start(), throwsStateError);
+    expect((await db.doc(path).get()).exists, isFalse);
+  });
+
+  test('Default startup rejects malformed workspace without replacing it', () async {
+    const path = 'tenants/test/state/malformed';
+    final document = db.doc(path);
+    await document.set({'json': '{"staff":[]}'});
+    final repository = FirestorePosRepository(db, path: path);
+    addTearDown(repository.dispose);
+
+    await expectLater(repository.start(), throwsStateError);
+    expect((await document.get()).data()?['json'], '{"staff":[]}');
+  });
+
+  test('Live mode rejects demo reset and does not recreate deleted data', () async {
+    final document = db.doc('punchit/state');
+    final before = (await document.get()).data()?['json'];
+    final repository = FirestorePosRepository(db);
+    addTearDown(repository.dispose);
+    await repository.start();
+    final item = await fries(repository);
+
+    await expectLater(repository.resetDemoData(), throwsStateError);
+    expect((await document.get()).data()?['json'], before);
+    await document.delete();
+    await settle();
+
+    await expectLater(
+      repository.placeOrder(
+        type: OrderType.takeaway,
+        serverId: 1,
+        items: [item],
+      ),
+      throwsA(isA<Object>()),
+    );
+    expect((await document.get()).exists, isFalse);
+  });
+
+  for (final brightness in Brightness.values) {
+    for (final width in [320.0, 360.0, 390.0, 430.0]) {
+      testWidgets('Startup retry fits ${brightness.name} at $width', (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = Size(width, 740);
+        tester.platformDispatcher.platformBrightnessTestValue = brightness;
+        tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        var attempts = 0;
+        final retry = Completer<PosRepository>();
+
+        await tester.pumpWidget(WorkspaceStartup(open: () async {
+          attempts++;
+          if (attempts == 1) throw StateError('Internal initialization detail');
+          return retry.future;
+        }));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Workspace unavailable'), findsOneWidget);
+        expect(find.textContaining('Internal initialization detail'), findsNothing);
+        expect(find.text('Sign in'), findsNothing);
+        final retryButton = find.widgetWithText(FilledButton, 'Try again');
+        expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));
+        await tester.tap(retryButton);
+        await tester.pump();
+        expect(attempts, 2);
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        expect(find.text('Try again'), findsNothing);
+
+        retry.complete(server);
+        await tester.pumpAndSettle();
+        expect(find.text('Welcome back'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Sign in'),
+          150,
+          scrollable: find.descendant(
+            of: find.byType(ListView),
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Scrollable &&
+                  widget.axisDirection == AxisDirection.down,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sign in').hitTestable(), findsOneWidget);
+        expect(find.text('Workspace unavailable'), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 }

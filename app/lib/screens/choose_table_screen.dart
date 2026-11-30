@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,7 +28,12 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
   Hall? _hall;
   DiningTable? _table;
   Staff? _server;
-  bool _loadingTables = true;
+  bool _loading = true;
+  bool _checking = false;
+  bool _loadFailed = false;
+  bool _selectionExpired = false;
+  int _request = 0;
+  late final PosRepository _repo;
 
   @override
   void initState() {
@@ -35,45 +42,111 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
     _hall = order.hall;
     _table = order.table;
     _server = order.server;
+    _repo = context.read<PosRepository>();
+    _repo.changes.addListener(_loadInitial);
     _loadInitial();
   }
 
+  @override
+  void dispose() {
+    _repo.changes.removeListener(_loadInitial);
+    super.dispose();
+  }
+
   Future<void> _loadInitial() async {
-    final repo = context.read<PosRepository>();
-    final halls = await repo.getHalls();
-    final servers = await repo.getServers();
-    if (!mounted) return;
+    final request = ++_request;
     setState(() {
-      _halls = halls;
-      _servers = servers;
-      _hall = halls.where((h) => h.id == _hall?.id).firstOrNull ??
-          (halls.isNotEmpty ? halls.first : null);
-      _server = servers.where((s) => s.id == _server?.id).firstOrNull ??
-          (servers.isNotEmpty ? servers.first : null);
+      _loading = true;
+      _loadFailed = false;
     });
-    if (_hall != null) _loadTables(_hall!);
+    try {
+      final (halls, servers) = await (_repo.getHalls(), _repo.getServers()).wait;
+      if (!mounted || request != _request) return;
+      final hall = halls.where((hall) => hall.id == _hall?.id).firstOrNull ??
+          halls.firstOrNull;
+      setState(() {
+        _halls = halls;
+        _servers = servers;
+        _server = servers.where((server) => server.id == _server?.id).firstOrNull ??
+            servers.firstOrNull;
+        if (hall == null) {
+          _hall = null;
+          _table = null;
+          _tables = [];
+          _loading = false;
+        }
+      });
+      if (hall != null) await _loadTables(hall);
+    } catch (_) {
+      _showLoadFailure(request);
+    }
   }
 
-  Future<void> _loadTables(Hall hall) async {
+  Future<bool> _loadTables(Hall hall) async {
+    final request = ++_request;
     setState(() {
+      if (_hall?.id != hall.id) {
+        _tables = [];
+        _selectionExpired = _table != null &&
+            !_halls.any((candidate) => candidate.id == _table?.hallId);
+        _table = null;
+      }
       _hall = hall;
-      _loadingTables = true;
-      if (_table?.hallId != hall.id) _table = null;
+      _loading = true;
+      _loadFailed = false;
     });
-    final tables = await context.read<PosRepository>().getTables(hall.id);
-    if (!mounted) return;
+    try {
+      final tables = await _repo.getTables(hall.id);
+      if (!mounted || request != _request) return false;
+      final chosen = tables.where(
+        (table) => table.id == _table?.id && table.status == TableStatus.free,
+      ).firstOrNull;
+      setState(() {
+        _tables = tables;
+        if (_table != null && chosen == null) _selectionExpired = true;
+        _table = chosen;
+        _loading = false;
+      });
+      return true;
+    } catch (_) {
+      _showLoadFailure(request);
+      return false;
+    }
+  }
+
+  void _showLoadFailure(int request) {
+    if (!mounted || request != _request) return;
     setState(() {
-      _tables = tables;
-      _loadingTables = false;
+      _loadFailed = true;
+      _loading = false;
     });
   }
 
-  int _count(TableStatus s) => _tables.where((t) => t.status == s).length;
+  Future<void> _continue() async {
+    final hall = _hall;
+    final selectedTable = _table;
+    final selectedServer = _server;
+    if (_loading || _checking || hall == null ||
+        selectedTable == null || selectedServer == null) {
+      return;
+    }
 
-  void _continue() {
-    context
-        .read<OrderProvider>()
-        .setTableDetails(hall: _hall!, table: _table!, server: _server!);
+    setState(() => _checking = true);
+    final refreshed = await _loadTables(hall);
+    if (!mounted) return;
+    setState(() => _checking = false);
+    final table = _table;
+    final server = _server;
+    if (!refreshed || _hall?.id != hall.id ||
+        table?.id != selectedTable.id || server?.id != selectedServer.id) {
+      return;
+    }
+
+    context.read<OrderProvider>().setTableDetails(
+      hall: hall,
+      table: table!,
+      server: server!,
+    );
     if (widget.changeOnly) {
       Navigator.of(context).pop();
     } else {
@@ -85,106 +158,116 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
 
   @override
   Widget build(BuildContext context) {
-    const small = TextStyle(fontSize: 11, color: AppColors.textSecondary);
-    final hallIndex = _halls.indexWhere((h) => h.id == _hall?.id);
-    final canContinue = _table != null && _server != null;
+    final theme = Theme.of(context);
+    final hallIndex = _halls.indexWhere((hall) => hall.id == _hall?.id);
+    final canContinue = !_loading && !_checking && !_loadFailed &&
+        _table != null && _server != null;
 
     return Scaffold(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.all(AppDimensions.screenPadding),
+        child: PrimaryButton(
+          label: widget.changeOnly ? 'Save table' : 'Continue to menu',
+          loading: _checking,
+          onPressed: canContinue ? _continue : null,
+        ),
+      ),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             ScreenHeader(
-              title: 'Choose a table',
-              subtitle: 'Dine-in · ${_hall?.name ?? ''}',
+              title: 'Select an available table',
+              subtitle: _hall == null
+                  ? 'Dine-in'
+                  : '${_hall!.name} · ${_tables.length} tables',
             ),
-            if (_halls.isNotEmpty)
+            if (_halls.length > 1)
               PillScroller(
-                options: [for (final h in _halls) h.name],
+                options: [for (final hall in _halls) hall.name],
                 selectedIndex: hallIndex,
-                onChanged: (i) => _loadTables(_halls[i]),
+                onChanged: (index) {
+                  if (!_checking && _hall?.id != _halls[index].id) {
+                    _loadTables(_halls[index]);
+                  }
+                },
               ),
             Expanded(
-              child: _loadingTables
-                  ? const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: SkeletonList(count: 3, itemHeight: 96),
+              child: RefreshIndicator(
+                onRefresh: _loadInitial,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                  children: [
+                    if (_loadFailed) ...[
+                      const NoteBanner(
+                        text: 'Could not refresh tables. Try again.',
+                        type: NoteType.error,
                       ),
-                    )
-                  : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Row(
-                    children: [
-                      Text('${_count(TableStatus.free)} free', style: small),
-                      const Spacer(),
-                      Flexible(
-                        child: Text(
-                          '${_count(TableStatus.occupied)} occupied · '
-                              '${_count(TableStatus.billed)} bill',
-                          style: small,
-                          textAlign: TextAlign.end,
+                      TextButton(
+                        onPressed: _loadInitial,
+                        child: const Text('Try again'),
+                      ),
+                    ] else if (_loading && !_checking)
+                      const SkeletonList(count: 3, itemHeight: 68)
+                    else ...[
+                      if (_selectionExpired) ...[
+                        const NoteBanner(
+                          text: 'That table is no longer available. Choose another table.',
+                          type: NoteType.warning,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 10,
-                    childAspectRatio: 1.5,
-                    children: [
-                      for (final (i, t) in _tables.indexed)
-                        FadeSlideIn(
-                          key: ValueKey(t.id),
-                          index: i,
-                          child: _TableTile(
-                            table: t,
-                            selected: t.id == _table?.id,
-                            onTap: () => setState(() => _table = t),
+                        const SizedBox(height: 12),
+                      ],
+                      if (_tables.isEmpty)
+                        Text(
+                          _hall == null
+                              ? 'No dining areas configured.'
+                              : 'No tables in this dining area.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      for (final table in _tables)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _TableRow(
+                            table: table,
+                            selected: table.id == _table?.id,
+                            onTap: !_checking && table.status == TableStatus.free
+                                ? () => setState(() {
+                                    _table = table;
+                                    _selectionExpired = false;
+                                  })
+                                : null,
                           ),
                         ),
+                      if (_tables.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text('Server', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        if (_servers.isEmpty)
+                          const NoteBanner(
+                            text: 'No servers available for assignment.',
+                            type: NoteType.warning,
+                          )
+                        else
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final server in _servers)
+                                Pill(
+                                  label: '${server.name} (${server.employeeCode})',
+                                  selected: server.id == _server?.id,
+                                  onTap: _checking
+                                      ? null
+                                      : () => setState(() => _server = server),
+                                ),
+                            ],
+                          ),
+                      ],
                     ],
-                  ),
-                  const SizedBox(height: 20),
-                  const Text(
-                    'Server',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final s in _servers)
-                        Pill(
-                          label: '${s.name} (${s.employeeCode})',
-                          selected: s.id == _server?.id,
-                          onTap: () => setState(() => _server = s),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            if (_table != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: NoteBanner(
-                  text: 'T${_table!.tableNumber} selected · ${_table!.capacity} seats'
-                      '${_server == null ? '' : ' · ${_server!.name}'}',
-                  type: NoteType.success,
+                  ],
                 ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: PrimaryButton(
-                label: widget.changeOnly ? 'Save table' : 'Continue to menu',
-                onPressed: canContinue ? _continue : null,
               ),
             ),
           ],
@@ -194,96 +277,73 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
   }
 }
 
-class _TableTile extends StatelessWidget {
-  final DiningTable table;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _TableTile({
+class _TableRow extends StatelessWidget {
+  const _TableRow({
     required this.table,
     required this.selected,
     required this.onTap,
   });
 
+  final DiningTable table;
+  final bool selected;
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
-    final free = table.status == TableStatus.free;
-    final background = selected
-        ? AppColors.darkGreen
-        : free
-        ? AppColors.card
-        : AppColors.peach;
-    final (statusText, statusColor) = selected
-        ? ('Selected', Colors.white)
-        : switch (table.status) {
-      TableStatus.free => ('Free', AppColors.free),
-      TableStatus.occupied => ('Occupied', AppColors.occupied),
-      TableStatus.billed => ('Bill printed', AppColors.billed),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final (label, statusColor) = switch (table.status) {
+      TableStatus.free => (
+        'Available',
+        isDark ? AppColors.darkSuccess.foreground : AppColors.lightSuccess.foreground,
+      ),
+      TableStatus.occupied => (
+        'Occupied',
+        isDark ? AppColors.darkError.foreground : AppColors.lightError.foreground,
+      ),
+      TableStatus.billed => (
+        'Billed',
+        isDark ? AppColors.darkWarning.foreground : AppColors.lightWarning.foreground,
+      ),
     };
-
-    final edge = selected
-        ? AppColors.darkGreenDeep
-        : free
-        ? const Color(0xFFE2DED4)
-        : const Color(0xFFF3D9C4);
-    const radius = BorderRadius.all(Radius.circular(16));
-
-    return PressDepth(
-      pressed: selected || !free,
-      edgeColor: edge,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOut,
-        decoration: BoxDecoration(
-          color: selected ? null : background,
-          gradient: selected ? AppGradients.hero : null,
-          borderRadius: radius,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: free ? onTap : null,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
+    final number = table.tableNumber.toString().padLeft(2, '0');
+    return Semantics(
+      selected: selected,
+      button: true,
+      enabled: onTap != null,
+      child: InfoCard(
+        onTap: onTap,
+        color: selected ? scheme.primaryContainer : scheme.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          'T${table.tableNumber}',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: selected ? Colors.white : AppColors.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${table.capacity} seats',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: selected ? Colors.white70 : AppColors.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(statusText, style: TextStyle(fontSize: 11, color: statusColor)),
-                      ],
+                  Text(
+                    'T$number · $label',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: selected ? scheme.onPrimaryContainer : statusColor,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
-                  AnimatedScale(
-                    scale: selected ? 1 : 0,
-                    duration: const Duration(milliseconds: 260),
-                    curve: Curves.easeOutBack,
-                    child: const Icon(Icons.check_circle, color: Colors.white, size: 22),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${table.capacity} seats',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
+            if (selected) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.check_circle_outline, color: scheme.onPrimaryContainer),
+            ],
+          ],
         ),
       ),
     );

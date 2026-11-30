@@ -11,14 +11,20 @@ import 'pos_repository.dart';
 class FirestorePosRepository implements PosRepository {
   final FirebaseFirestore _db;
   final DocumentReference<Map<String, dynamic>> _doc;
+  final bool _allowDemoData;
 
-  MockPosRepository _engine = MockPosRepository(latency: Duration.zero);
+  late MockPosRepository _engine;
+  bool _disposed = false;
   String? _lastJson;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _sub;
   final ValueNotifier<int> _revision = ValueNotifier<int>(0);
 
-  FirestorePosRepository(this._db, {String path = 'punchit/state'})
-      : _doc = _db.doc(path);
+  FirestorePosRepository(
+    this._db, {
+    String path = 'punchit/state',
+    bool allowDemoData = false,
+  })  : _doc = _db.doc(path),
+        _allowDemoData = allowDemoData;
 
   @override
   Listenable get changes => _revision;
@@ -27,22 +33,44 @@ class FirestorePosRepository implements PosRepository {
   bool get syncsAcrossDevices => true;
 
   Future<void> start() async {
-    final first = await _doc.get();
-    if (first.data()?['json'] == null) {
+    if (_disposed) throw StateError('Repository is closed.');
+    if (_sub != null) return;
+
+    final options = GetOptions(
+      source: _allowDemoData ? Source.serverAndCache : Source.server,
+    );
+    var state = await _doc.get(options);
+    if (_disposed) return;
+
+    if (_allowDemoData && state.data()?['json'] == null) {
       await _db.runTransaction((tx) async {
-        final snap = await tx.get(_doc);
-        if (snap.data()?['json'] == null) {
-          tx.set(_doc, _payload(MockPosRepository(latency: Duration.zero).exportJson()));
+        final snapshot = await tx.get(_doc);
+        if (!_disposed && snapshot.data()?['json'] == null) {
+          final demo = MockPosRepository(latency: Duration.zero).exportJson();
+          tx.set(_doc, _payload(demo));
         }
       });
-      _apply(await _doc.get());
-    } else {
-      _apply(first);
+      state = await _doc.get(options);
     }
-    _sub ??= _doc.snapshots().listen(_apply);
+    if (_disposed || _sub != null) return;
+
+    _useJson(_readState(state));
+    _sub = _doc.snapshots().listen(
+      (snapshot) {
+        try {
+          _useJson(_readState(snapshot));
+        } on StateError {
+          // Keep the last valid state. Transactions still require valid data.
+        }
+      },
+      onError: (Object error) {
+        // Keep the last valid state. Firestore enforces authorization on writes.
+      },
+    );
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     await _sub?.cancel();
     _sub = null;
   }
@@ -52,18 +80,27 @@ class FirestorePosRepository implements PosRepository {
         'updated_at': FieldValue.serverTimestamp(),
       };
 
-  static MockPosRepository _engineFrom(String? json) =>
-      MockPosRepository(store: MemoryStore(json), latency: Duration.zero);
+  static String _readState(DocumentSnapshot<Map<String, dynamic>> snapshot) {
+    final json = snapshot.data()?['json'];
+    if (json is! String || json.trim().isEmpty) {
+      throw StateError('Workspace data is missing or invalid.');
+    }
+    return json;
+  }
 
-  void _apply(DocumentSnapshot<Map<String, dynamic>> snap) {
-    final json = snap.data()?['json'] as String?;
-    if (json == null || json == _lastJson) return;
-    _useJson(json);
+  static MockPosRepository _restoreEngine(MemoryStore store) {
+    final engine = MockPosRepository(store: store, latency: Duration.zero);
+    // The local engine clears the store when restoration fails.
+    if (store.read() == null) {
+      throw StateError('Workspace data is invalid.');
+    }
+    return engine;
   }
 
   void _useJson(String json) {
+    if (_disposed || json == _lastJson) return;
+    _engine = _restoreEngine(MemoryStore(json));
     _lastJson = json;
-    _engine = _engineFrom(json);
     _revision.value++;
   }
 
@@ -76,10 +113,11 @@ class FirestorePosRepository implements PosRepository {
         failure = null;
         written = null;
         final snap = await tx.get(_doc);
-        final store = MemoryStore(snap.data()?['json'] as String?);
-        final before = store.read();
+        final before = _readState(snap);
+        final store = MemoryStore(before);
+        final engine = _restoreEngine(store);
         try {
-          result = await op(MockPosRepository(store: store, latency: Duration.zero));
+          result = await op(engine);
         } catch (e) {
           failure = e;
           return;
@@ -102,6 +140,7 @@ class FirestorePosRepository implements PosRepository {
 
   @override
   Future<void> resetDemoData() async {
+    if (!_allowDemoData) throw StateError('Demo reset is unavailable.');
     final fresh = MockPosRepository(latency: Duration.zero).exportJson();
     try {
       await _db.runTransaction((tx) async {

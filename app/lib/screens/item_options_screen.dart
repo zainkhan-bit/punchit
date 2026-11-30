@@ -122,142 +122,168 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
     ));
   }
 
-  Widget _sectionTitle(String text) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 8),
-    child: Text(text, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
-  );
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final quantityButtonStyle = IconButton.styleFrom(
+      minimumSize: const Size.square(AppDimensions.minTouchTarget),
+    );
+
     return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            ScreenHeader(
-              title: 'Make it their way',
-              subtitle: widget.existing == null ? _item.name : 'Edit · ${_item.name}',
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+      bottomNavigationBar: keyboardOpen
+          ? null
+          : SafeArea(
+              top: false,
+              minimum: const EdgeInsets.all(AppDimensions.screenPadding),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  ItemAvatar(item: _item, height: 120, radius: 16),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _item.name,
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      Text(
-                        rs(_item.price),
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                      ),
-                    ],
-                  ),
-                  for (final g in _item.modifierGroups) ...[
-                    _sectionTitle(g.minSelect > 0
-                        ? '${g.name} · required'
-                        : '${g.name} · max ${g.maxSelect}'),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        for (final o in g.availableOptions)
-                          Pill(
-                            label: '${_selected[g.id]!.contains(o.id) ? '✓ ' : ''}'
-                                '${o.name}${o.price > 0 ? ' +${rs(o.price)}' : ''}',
-                            selected: _selected[g.id]!.contains(o.id),
-                            onTap: () => _toggle(g, o),
-                          ),
-                      ],
-                    ),
+                  if (_error case final message?) ...[
+                    NoteBanner(text: message, type: NoteType.error),
+                    const SizedBox(height: 8),
                   ],
-                  _sectionTitle('Kitchen note'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final n in _quickNotes)
-                        Pill(label: n, selected: false, onTap: () => _addQuickNote(n)),
-                    ],
+                  PrimaryButton(
+                    label: widget.existing == null
+                        ? 'Add $_qty to order · ${rs(_total)}'
+                        : 'Update · ${rs(_total)}',
+                    onPressed: _submit,
                   ),
-                  const SizedBox(height: 10),
-                  LabeledField(
-                    label: 'Comment',
-                    controller: _noteCtrl,
-                    hint: 'e.g. no onion, extra sauce',
-                    maxLength: 100,
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      const Text(
-                        'Quantity',
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                      ),
-                      const Spacer(),
-                      _StepButton(
-                        icon: Icons.remove,
-                        onTap: _qty > 1 ? () => setState(() => _qty--) : null,
-                      ),
-                      SizedBox(
-                        width: 40,
-                        child: Text(
-                          '$_qty',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                      _StepButton(icon: Icons.add, onTap: () => setState(() => _qty++)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  if (_error != null) NoteBanner(text: _error!, type: NoteType.error),
-                  const SizedBox(height: 16),
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: PrimaryButton(
-                label: widget.existing == null
-                    ? 'Add $_qty to order · ${rs(_total)}'
-                    : 'Update · ${rs(_total)}',
-                onPressed: _submit,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            ScreenHeader(
+              title: _item.name,
+              subtitle: widget.existing == null
+                  ? 'Customize your item'
+                  : 'Edit item',
+            ),
+            Expanded(
+              child: ListView(
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                children: [
+                  InfoCard(
+                    child: Row(
+                      children: [
+                        ItemAvatar(item: _item, width: 48, height: 48),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            rs(_item.price),
+                            style: theme.textTheme.titleMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final group in _item.modifierGroups) ...[
+                    const SizedBox(height: 12),
+                    InfoCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(group.name, style: theme.textTheme.titleMedium),
+                          Text(
+                            group.minSelect > 0
+                                ? 'Required · select ${group.minSelect}–${group.maxSelect}'
+                                : 'Optional · select up to ${group.maxSelect}',
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final option in group.availableOptions)
+                                Pill(
+                                  label: '${option.name}'
+                                      '${option.price > 0 ? ' +${rs(option.price)}' : ''}',
+                                  selected: _selected[group.id]!.contains(option.id),
+                                  onTap: () => _toggle(group, option),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  InfoCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Special instructions', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final note in _quickNotes)
+                              Pill(
+                                label: note,
+                                selected: false,
+                                onTap: () => _addQuickNote(note),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        TextFormField(
+                          controller: _noteCtrl,
+                          maxLength: 100,
+                          minLines: 1,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: 'Kitchen note',
+                            hintText: 'e.g. no onion, extra sauce',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  InfoCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Quantity', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            IconButton.outlined(
+                              style: quantityButtonStyle,
+                              tooltip: 'Decrease quantity',
+                              onPressed: _qty > 1 ? () => setState(() => _qty--) : null,
+                              icon: const Icon(Icons.remove),
+                            ),
+                            Semantics(
+                              liveRegion: true,
+                              label: 'Quantity: $_qty',
+                              child: ExcludeSemantics(
+                                child: Text('$_qty', style: theme.textTheme.titleMedium),
+                              ),
+                            ),
+                            IconButton.outlined(
+                              style: quantityButtonStyle,
+                              tooltip: 'Increase quantity',
+                              onPressed: () => setState(() => _qty++),
+                              icon: const Icon(Icons.add),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StepButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback? onTap;
-
-  const _StepButton({required this.icon, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: SizedBox(
-          width: 36,
-          height: 36,
-          child: Icon(
-            icon,
-            size: 18,
-            color: onTap == null ? AppColors.divider : AppColors.textPrimary,
-          ),
         ),
       ),
     );

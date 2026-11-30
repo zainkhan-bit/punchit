@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../providers/order_provider.dart';
@@ -19,17 +20,18 @@ class _StaffScreenState extends State<StaffScreen> {
   int _tab = 0;
   String? _banner;
   bool _loading = true;
+  bool _loadFailed = false;
 
   static const _permissions = {
     StaffRoles.superAdmin: 'Full SaaS platform & tenant management',
     StaffRoles.owner: 'Full restaurant ownership & settings',
-    StaffRoles.manager: 'Menu, staff, settings aur reports',
-    StaffRoles.waiter: 'Orders, tables aur payment lena',
-    StaffRoles.server: 'Orders, tables aur payment lena',
-    StaffRoles.kitchen: 'Kitchen queue aur ready status',
+    StaffRoles.manager: 'Menu, staff, settings and reports',
+    StaffRoles.waiter: 'Orders, tables and payments',
+    StaffRoles.server: 'Orders, tables and payments',
+    StaffRoles.kitchen: 'Kitchen queue and order readiness',
     StaffRoles.cashier: 'Cash, card, discount & bill receipts',
-    StaffRoles.inventoryManager: 'Supplies, stock & purchase orders',
-    StaffRoles.accountant: 'Expenses, daily sales & financial audit',
+    StaffRoles.inventoryManager: 'Dedicated inventory workflow unavailable',
+    StaffRoles.accountant: 'Dedicated accounting workflow unavailable',
   };
 
   @override
@@ -39,19 +41,26 @@ class _StaffScreenState extends State<StaffScreen> {
   }
 
   Future<void> _load() async {
-    final list = await context.read<PosRepository>().getAllStaff();
-    if (!mounted) return;
-    list.sort((a, b) {
-      if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
-      final r = StaffRoles.all
-          .indexOf(a.role)
-          .compareTo(StaffRoles.all.indexOf(b.role));
-      return r != 0 ? r : a.name.compareTo(b.name);
-    });
-    setState(() {
-      _staff = list;
-      _loading = false;
-    });
+    try {
+      final list = [...await context.read<PosRepository>().getAllStaff()];
+      if (!mounted) return;
+      list.sort((a, b) {
+        if (a.isActive != b.isActive) return a.isActive ? -1 : 1;
+        final role = StaffRoles.all.indexOf(a.role).compareTo(StaffRoles.all.indexOf(b.role));
+        return role != 0 ? role : a.name.compareTo(b.name);
+      });
+      setState(() {
+        _staff = list;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   Future<void> _openForm([Staff? existing]) async {
@@ -59,10 +68,10 @@ class _StaffScreenState extends State<StaffScreen> {
       context: context,
       builder: (_) => _StaffDialog(existing: existing),
     );
-    if (saved == true) {
+    if (mounted && saved == true) {
       setState(() => _banner = existing == null
-          ? 'Naya staff account ready hai.'
-          : '${existing.name} ka record update ho gaya.');
+          ? 'Staff account created.'
+          : '${existing.name} updated.');
       _load();
     }
   }
@@ -78,7 +87,7 @@ class _StaffScreenState extends State<StaffScreen> {
           children: [
             ScreenHeader(
               title: 'Staff & access',
-              subtitle: '$active team members · $roles roles',
+              subtitle: _loading || _loadFailed ? null : '$active active accounts · $roles roles',
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -97,16 +106,23 @@ class _StaffScreenState extends State<StaffScreen> {
               ),
             ),
             Expanded(
-              child: _loading
+              child: _loadFailed
+                  ? Center(
+                      child: FilledButton(
+                        onPressed: _load,
+                        child: const Text('Retry loading staff'),
+                      ),
+                    )
+                  : _loading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(AppDimensions.screenPadding),
                       children: _tab == 0 ? _membersList() : _permissionsList(),
                     ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: PrimaryButton(label: 'Add staff member', onPressed: () => _openForm()),
+              padding: const EdgeInsets.all(AppDimensions.screenPadding),
+              child: PrimaryButton(label: 'Add staff member', onPressed: _loading || _loadFailed ? null : () => _openForm()),
             ),
           ],
         ),
@@ -115,6 +131,8 @@ class _StaffScreenState extends State<StaffScreen> {
   }
 
   List<Widget> _membersList() => [
+        if (_staff.isEmpty)
+          const EmptyHint(icon: Icons.people_outline, text: 'No staff accounts yet'),
         for (final s in _staff)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -138,10 +156,6 @@ class _StaffScreenState extends State<StaffScreen> {
               trailing: const SizedBox.shrink(),
             ),
           ),
-        const NoteBanner(
-          text: 'Sirf Manager ya Owner staff bana ya badal sakta hai.',
-          type: NoteType.warning,
-        ),
       ];
 }
 
@@ -185,7 +199,8 @@ class _StaffDialogState extends State<_StaffDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
       _error = null;
@@ -221,7 +236,7 @@ class _StaffDialogState extends State<_StaffDialog> {
     final isMe = me != null && me.id == widget.existing?.id;
 
     return AlertDialog(
-      title: Text(_isNew ? 'New Staff' : 'Edit Staff'),
+      title: Text(_isNew ? 'Add staff member' : 'Edit staff member'),
       content: SizedBox(
         width: 400,
         child: Form(
@@ -233,7 +248,7 @@ class _StaffDialogState extends State<_StaffDialog> {
                 TextFormField(
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Naam'),
+                  decoration: const InputDecoration(labelText: 'Full name'),
                   validator: V.req,
                 ),
                 const SizedBox(height: 12),
@@ -263,11 +278,13 @@ class _StaffDialogState extends State<_StaffDialog> {
                   controller: _pin,
                   keyboardType: TextInputType.number,
                   obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
                   maxLength: 4,
                   decoration: InputDecoration(
-                    labelText: _isNew ? 'PIN (4 digits)' : 'Naya PIN',
+                    labelText: _isNew ? 'PIN (4 digits)' : 'New PIN',
                     helperText:
-                        _isNew ? null : 'Khali chhoro to purana PIN rahega',
+                        _isNew ? null : 'Leave blank to keep the current PIN',
                   ),
                   validator: (v) =>
                       (!_isNew && (v ?? '').trim().isEmpty) ? null : V.pin(v),
@@ -276,7 +293,7 @@ class _StaffDialogState extends State<_StaffDialog> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Active'),
-                    subtitle: const Text('Off = login nahi kar sakega'),
+                    subtitle: const Text('Inactive accounts cannot sign in.'),
                     value: _active,
                     onChanged: (v) => setState(() => _active = v),
                   ),

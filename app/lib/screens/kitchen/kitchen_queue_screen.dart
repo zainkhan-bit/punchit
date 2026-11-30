@@ -11,6 +11,8 @@ import '../../widgets/app_drawer.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/ui_kit.dart';
 
+enum _QueueFilter { all, pending, preparing }
+
 class KitchenQueueScreen extends StatefulWidget {
   const KitchenQueueScreen({super.key});
 
@@ -21,74 +23,112 @@ class KitchenQueueScreen extends StatefulWidget {
 class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   List<PlacedOrder> _orders = [];
   int _tab = 0;
+  _QueueFilter _filter = _QueueFilter.all;
   String? _banner;
+  NoteType _bannerType = NoteType.success;
   int? _busyId;
   bool _loading = true;
+  bool _loadFailed = false;
+  int _loadRevision = 0;
   Timer? _timer;
   DateTime? _lastUpdated;
-
-  late final Listenable _changes;
+  late final PosRepository _repository;
 
   @override
   void initState() {
     super.initState();
-    _changes = context.read<PosRepository>().changes;
-    _changes.addListener(_load);
+    _repository = context.read<PosRepository>();
+    _repository.changes.addListener(_load);
     _load();
     _timer = Timer.periodic(const Duration(seconds: 15), (_) => _load());
   }
 
   @override
   void dispose() {
-    _changes.removeListener(_load);
+    _repository.changes.removeListener(_load);
     _timer?.cancel();
     super.dispose();
   }
 
   Future<void> _load() async {
-    final orders = await context.read<PosRepository>().getOrders(activeOnly: true);
-    if (!mounted) return;
-    setState(() {
-      _lastUpdated = DateTime.now();
-      _orders = orders.where((o) => o.status == OrderStatus.open).toList()
-        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
-      _loading = false;
-    });
+    final revision = ++_loadRevision;
+    try {
+      final orders = await _repository.getOrders(activeOnly: true);
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _lastUpdated = DateTime.now();
+        _orders = orders.where((order) => order.status == OrderStatus.open).toList()
+          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
-  List<PlacedOrder> get _inProgress => _orders
-      .where((o) =>
-          o.kitchenStatus == KitchenStatus.pending ||
-          o.kitchenStatus == KitchenStatus.preparing)
-      .toList();
+  Iterable<PlacedOrder> _withStatus(KitchenStatus status) =>
+      _orders.where((order) => order.kitchenStatus == status);
 
-  List<PlacedOrder> get _ready =>
-      _orders.where((o) => o.kitchenStatus == KitchenStatus.ready).toList();
+  Future<void> _setStatus(int orderId, KitchenStatus expected) async {
+    if (_busyId != null) return;
+    final order = _orders.where((order) => order.id == orderId).firstOrNull;
+    if (order == null || order.kitchenStatus != expected) {
+      setState(() {
+        _banner = 'This ticket has changed. Refresh the queue before trying again.';
+        _bannerType = NoteType.warning;
+      });
+      await _load();
+      return;
+    }
+    final status = switch (expected) {
+      KitchenStatus.pending => KitchenStatus.preparing,
+      KitchenStatus.preparing => KitchenStatus.ready,
+      KitchenStatus.ready => KitchenStatus.served,
+      KitchenStatus.served => null,
+    };
+    if (status == null) return;
 
-  Future<void> _setStatus(PlacedOrder order, KitchenStatus status) async {
-    setState(() => _busyId = order.id);
+    setState(() {
+      _busyId = orderId;
+      _banner = null;
+    });
     try {
-      await context.read<PosRepository>().updateKitchenStatus(order.id, status);
+      await _repository.updateKitchenStatus(orderId, status);
       if (!mounted) return;
       setState(() {
         _banner = switch (status) {
-          KitchenStatus.preparing => 'Order #${order.id} preparing mein hai.',
-          KitchenStatus.ready => 'Order #${order.id} ready hai. ${order.server.name} ko pata chal jayega.',
-          KitchenStatus.served => 'Order #${order.id} ${order.isDineIn ? 'serve' : 'hand over'} ho gaya.',
+          KitchenStatus.preparing => 'Order #$orderId is preparing.',
+          KitchenStatus.ready => 'Order #$orderId ready hai. ${order.server.name} ko pata chal jayega.',
+          KitchenStatus.served => order.isDineIn
+              ? 'Order #$orderId marked served.'
+              : 'Order #$orderId handed over.',
           KitchenStatus.pending => null,
         };
+        _bannerType = NoteType.success;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-      setState(() => _banner = e.toString().replaceFirst('Exception: ', ''));
+      setState(() {
+        _banner = 'Could not update order #$orderId. Check its current status before retrying.';
+        _bannerType = NoteType.error;
+      });
+    } finally {
+      if (mounted) {
+        await _load();
+        if (mounted) setState(() => _busyId = null);
+      }
     }
-    _busyId = null;
-    _load();
   }
 
-  Future<void> _onNav(int i) async {
+  void _onNav(int index) {
+    if (_tab == index) return;
     setState(() {
-      _tab = i;
+      _tab = index;
       _banner = null;
     });
     _load();
@@ -97,7 +137,18 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   @override
   Widget build(BuildContext context) {
     final staff = context.watch<OrderProvider>().loggedInStaff;
-    final shown = _tab == 0 ? _inProgress : _ready;
+    final isReadyTab = _tab == 1;
+    final pending = _withStatus(KitchenStatus.pending);
+    final preparing = _withStatus(KitchenStatus.preparing);
+    final shown = isReadyTab
+        ? _withStatus(KitchenStatus.ready)
+        : switch (_filter) {
+            _QueueFilter.all => _orders.where((order) =>
+                order.kitchenStatus == KitchenStatus.pending ||
+                order.kitchenStatus == KitchenStatus.preparing),
+            _QueueFilter.pending => pending,
+            _QueueFilter.preparing => preparing,
+          };
 
     return Scaffold(
       drawer: const AppDrawer(),
@@ -107,12 +158,15 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
         onTap: _onNav,
       ),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             ScreenHeader(
-              title: _tab == 0 ? 'Kitchen queue' : 'Ready for pickup',
-              subtitle: 'Kitchen · ${staff?.name ?? ''}'
-                  '${_lastUpdated == null ? '' : ' · Updated ${timeLabel(_lastUpdated!)}'}',
+              title: isReadyTab ? 'Ready for pickup' : 'Kitchen queue',
+              subtitle: [
+                if (staff != null) staff.name,
+                if (_lastUpdated case final updated?) 'Updated ${timeLabel(updated)}',
+              ].join(' · '),
               showBack: false,
               showDrawer: true,
               trailing: IconButton(
@@ -121,87 +175,65 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                 onPressed: _load,
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: StatTile(
-                          label: 'In progress',
-                          value: '-',
-                          count: _loading ? null : _inProgress.length,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: StatTile(
-                          label: 'Ready',
-                          value: '-',
-                          count: _loading ? null : _ready.length,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  PillTabs(
-                    options: ['Preparing · ${_inProgress.length}', 'Ready · ${_ready.length}'],
-                    selectedIndex: _tab,
-                    onChanged: _onNav,
-                  ),
-                  if (_banner != null) ...[
-                    const SizedBox(height: 10),
-                    NoteBanner(text: _banner!, type: NoteType.success),
-                  ],
+            if (!isReadyTab)
+              PillScroller(
+                options: [
+                  'All',
+                  'New · ${pending.length}',
+                  'Preparing · ${preparing.length}',
                 ],
+                selectedIndex: _filter.index,
+                onChanged: (index) {
+                  setState(() => _filter = _QueueFilter.values[index]);
+                },
               ),
-            ),
             Expanded(
-              child: _loading
-                  ? const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: SkeletonList(count: 2, itemHeight: 190, spacing: 12),
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                  children: [
+                    if (_loadFailed) ...[
+                      const NoteBanner(
+                        text: 'Could not refresh the queue. Showing the last available tickets.',
+                        type: NoteType.warning,
                       ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
-                        children: [
-                          if (shown.isEmpty)
-                            NoteBanner(
-                              text: _tab == 0 ? 'Queue khali hai.' : 'Koi order ready nahi.',
-                              type: NoteType.success,
-                            ),
-                          for (final o in shown)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: FadeSlideIn(
-                                key: ValueKey('$_tab-${o.id}'),
-                                child: _TicketCard(
-                                  order: o,
-                                  busy: _busyId == o.id,
-                                  onAction: () => _setStatus(
-                                    o,
-                                    switch (o.kitchenStatus) {
-                                      KitchenStatus.pending => KitchenStatus.preparing,
-                                      KitchenStatus.preparing => KitchenStatus.ready,
-                                      _ => KitchenStatus.served,
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
+                      TextButton(onPressed: _load, child: const Text('Try again')),
+                    ],
+                    if (_banner case final message?) ...[
+                      NoteBanner(text: message, type: _bannerType),
+                      const SizedBox(height: 12),
+                    ],
+                    if (_loading)
+                      const SkeletonList(count: 2, itemHeight: 164)
+                    else if (shown.isEmpty && !_loadFailed)
+                      Text(isReadyTab ? 'No orders ready yet.' : 'No tickets in this view.')
+                    else
+                      for (final order in shown)
+                        Padding(
+                          key: ValueKey(order.id),
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: _ticket(order),
+                        ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _ticket(PlacedOrder order) {
+    final status = order.kitchenStatus;
+    return _TicketCard(
+      order: order,
+      busy: _busyId == order.id,
+      onAction: _busyId == null && !_loadFailed
+          ? () => _setStatus(order.id, status)
+          : null,
     );
   }
 }
@@ -209,7 +241,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
 class _TicketCard extends StatelessWidget {
   final PlacedOrder order;
   final bool busy;
-  final VoidCallback onAction;
+  final VoidCallback? onAction;
 
   const _TicketCard({
     required this.order,
@@ -219,50 +251,40 @@ class _TicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notes = [
-      for (final c in order.items)
-        if (c.note.isNotEmpty) '${c.item.name}: ${c.note}',
-    ];
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final minutes = DateTime.now().difference(order.createdAt).inMinutes;
-    final actionLabel = switch (order.kitchenStatus) {
-      KitchenStatus.pending => 'Start preparing',
-      KitchenStatus.preparing => 'Mark ready',
-      _ => order.isDineIn ? 'Mark served' : 'Handed over',
+    final (status, actionLabel) = switch (order.kitchenStatus) {
+      KitchenStatus.pending => ('New', 'Start preparing'),
+      KitchenStatus.preparing => ('Preparing', 'Mark ready'),
+      _ => ('Ready', order.isDineIn ? 'Mark served' : 'Handed over'),
     };
 
     return InfoCard(
-      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text('#${order.id} / ${order.label}', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 4),
           Text(
-            '#${order.id} / ${order.label}',
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            '${minutes < 0 ? 0 : minutes} min · $status · ${order.server.name}',
+            style: TextStyle(color: scheme.onSurfaceVariant),
           ),
-          const SizedBox(height: 2),
-          Text(
-            '${order.statusLabel} · $minutes min · ${order.server.name}',
-            style: const TextStyle(fontSize: 11, color: AppColors.primary),
-          ),
-          const SizedBox(height: 10),
-          for (final c in order.items) ...[
+          for (final line in order.items) ...[
+            const Divider(height: 20),
             Text(
-              '${c.quantity} × ${c.item.name}',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+              '${line.quantity} × ${line.item.name}',
+              style: theme.textTheme.titleSmall,
             ),
-            if (c.modifiers.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(
-                  c.modifiers.map((m) => m.name).join(' · '),
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
-                ),
+            if (line.modifiers.isNotEmpty)
+              Text(
+                line.modifiers.map((modifier) => modifier.name).join(' · '),
+                style: TextStyle(color: scheme.onSurfaceVariant),
               ),
-            const SizedBox(height: 4),
-          ],
-          if (notes.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            NoteBanner(text: 'NOTE: ${notes.join(' | ')}', type: NoteType.warning),
+            if (line.note.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              NoteBanner(text: 'Note: ${line.note}', type: NoteType.warning),
+            ],
           ],
           const SizedBox(height: 12),
           PrimaryButton(label: actionLabel, loading: busy, onPressed: onAction),

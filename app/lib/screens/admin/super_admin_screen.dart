@@ -1,7 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/app_theme.dart';
 import '../../widgets/ui_kit.dart';
+import '../../data/mock_pos_repository.dart';
+import '../../data/pos_repository.dart';
+import '../../models/models.dart';
+import '../../providers/order_provider.dart';
 
 class SuperAdminScreen extends StatefulWidget {
   const SuperAdminScreen({super.key});
@@ -53,78 +59,128 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
     {'name': 'Enterprise Pro', 'price': 11999, 'max_branches': 10, 'max_staff': 50},
   ];
 
-  void _onboardTenant() {
-    final nameCtrl = TextEditingController();
-    final slugCtrl = TextEditingController();
-    String selectedPlan = 'Pro';
-
-    showDialog(
+  Future<void> _onboardTenant() async {
+    final form = GlobalKey<FormState>();
+    var name = '';
+    var slug = '';
+    var plan = 'Pro';
+    final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Onboard New Restaurant Tenant'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextFormField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: 'Restaurant Name'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: slugCtrl,
-              decoration: const InputDecoration(labelText: 'Tenant Subdomain / Slug'),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              initialValue: selectedPlan,
-              decoration: const InputDecoration(labelText: 'Subscription Plan'),
-              items: _plans.map((p) => DropdownMenuItem<String>(
-                value: p['name'] as String,
-                child: Text('${p['name']} (${rs((p['price'] as int).toDouble())}/mo)'),
-              )).toList(),
-              onChanged: (v) => selectedPlan = v ?? 'Pro',
-            ),
-          ],
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Add sample restaurant'),
+        content: Form(
+          key: form,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'Restaurant name'),
+                onChanged: (value) => name = value.trim(),
+                validator: (_) => name.isEmpty ? 'Enter a name' : null,
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'Tenant slug'),
+                onChanged: (value) => slug = value.trim().toLowerCase(),
+                validator: (_) {
+                  if (!RegExp(r'^[a-z0-9]+(-[a-z0-9]+)*$').hasMatch(slug)) {
+                    return 'Use letters, numbers and hyphens';
+                  }
+                  if (_tenants.any((tenant) => tenant['slug'] == slug)) {
+                    return 'This slug is already in use';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                initialValue: plan,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Sample plan'),
+                items: [
+                  for (final item in _plans)
+                    DropdownMenuItem(value: item['name'] as String, child: Text(item['name'] as String)),
+                ],
+                onChanged: (value) => plan = value ?? 'Pro',
+              ),
+            ],
+          ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(
             onPressed: () {
-              final name = nameCtrl.text.trim();
-              final slug = slugCtrl.text.trim().toLowerCase();
-              if (name.isNotEmpty && slug.isNotEmpty) {
-                setState(() {
-                  _tenants.add({
-                    'id': DateTime.now().millisecondsSinceEpoch,
-                    'name': name,
-                    'slug': slug,
-                    'status': 'active',
-                    'plan': selectedPlan,
-                    'branches': 1,
-                    'staff': 1,
-                    'monthly_revenue': 5999
-                  });
-                  _banner = 'Restaurant $name successfully onboarded on $selectedPlan plan!';
-                });
-              }
-              Navigator.pop(ctx);
+              if (form.currentState!.validate()) Navigator.pop(context, true);
             },
-            child: const Text('Register'),
+            child: const Text('Add sample'),
           ),
         ],
       ),
     );
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _tenants.add({
+        'name': name, 'slug': slug, 'status': 'active', 'plan': plan,
+        'branches': 1, 'staff': 1,
+      });
+      _banner = '$name added to the sample tenants.';
+    });
   }
 
-  void _toggleStatus(Map<String, dynamic> tenant) {
+  Future<void> _toggleStatus(Map<String, dynamic> tenant) async {
+    final active = tenant['status'] == 'active';
+    final action = active ? 'Suspend' : 'Activate';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('$action sample tenant?'),
+        content: Text(tenant['name'] as String),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(action)),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
     setState(() {
-      tenant['status'] = tenant['status'] == 'active' ? 'suspended' : 'active';
-      _banner = '${tenant['name']} status changed to ${tenant['status']}.';
+      tenant['status'] = active ? 'suspended' : 'active';
+      _banner = "${tenant['name']} sample status updated.";
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final role = context.watch<OrderProvider?>()?.loggedInStaff?.role;
+    final allowed = role == StaffRoles.superAdmin || role == StaffRoles.owner;
+    final demo = kDebugMode &&
+        const bool.fromEnvironment('PUNCHIT_DEMO_MODE') &&
+        context.read<PosRepository?>() is MockPosRepository;
+    if (!allowed || !demo) {
+      return Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              const ScreenHeader(title: 'Super Admin & SaaS Dashboard'),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                    child: Text(
+                      allowed
+                          ? 'Live tenant management and subscription billing are unavailable.'
+                          : 'This dashboard requires owner or Super Admin access.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final colors = Theme.of(context).colorScheme;
     final activeTenants = _tenants.where((t) => t['status'] == 'active').length;
 
     return Scaffold(
@@ -133,7 +189,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
           children: [
             const ScreenHeader(
               title: 'Super Admin & SaaS Dashboard',
-              subtitle: 'Multi-tenant management & subscription billing',
+              subtitle: 'Sample data · Changes reset when you leave',
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -144,7 +200,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                     const SizedBox(height: 10),
                   ],
                   PillTabs(
-                    options: const ['Tenants', 'Subscription Plans', 'Platform Stats'],
+                    options: const ['Tenants', 'Plans', 'Stats'],
                     selectedIndex: _tab,
                     onChanged: (i) => setState(() => _tab = i),
                   ),
@@ -163,16 +219,16 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                           title: Text(t['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: Text(
                             'Slug: ${t['slug']} · Plan: ${t['plan']} · Branches: ${t['branches']} · Staff: ${t['staff']}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            style: TextStyle(color: colors.onSurfaceVariant),
                           ),
                           trailing: Chip(
-                            backgroundColor: t['status'] == 'active' ? AppColors.successBg : AppColors.peach,
+                            backgroundColor: t['status'] == 'active' ? colors.primaryContainer : colors.errorContainer,
                             label: Text(
                               t['status'].toString().toUpperCase(),
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
-                                color: t['status'] == 'active' ? AppColors.green : AppColors.primary,
+                                color: t['status'] == 'active' ? colors.onPrimaryContainer : colors.onErrorContainer,
                               ),
                             ),
                           ),
@@ -181,7 +237,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                       ),
                     const SizedBox(height: 16),
                     PrimaryButton(
-                      label: 'Onboard New Restaurant Tenant',
+                      label: 'Add sample restaurant',
                       onPressed: _onboardTenant,
                     ),
                   ] else if (_tab == 1) ...[
@@ -190,8 +246,8 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                         margin: const EdgeInsets.only(bottom: 10),
                         child: ListTile(
                           title: Text(p['name'] as String, style: const TextStyle(fontWeight: FontWeight.bold)),
-                          subtitle: Text('Max Branches: ${p['max_branches']} · Max Staff: ${p['max_staff']}'),
-                          trailing: Text('${rs((p['price'] as int).toDouble())}/mo', style: const TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: Text('Max Branches: ${p['max_branches']} · Max Staff: ${p['max_staff']}\n${rs((p['price'] as int).toDouble())}/mo'),
+
                         ),
                       ),
                   ] else ...[
@@ -205,7 +261,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                           const SizedBox(height: 4),
                           Text('Total Platform Tenants: ${_tenants.length}'),
                           const SizedBox(height: 4),
-                          const Text('Platform Status: All Systems Operational'),
+                          const Text('Sample tenant counts'),
                         ],
                       ),
                     ),

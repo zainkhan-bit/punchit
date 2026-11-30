@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 class StationsScreen extends StatefulWidget {
   const StationsScreen({super.key});
@@ -16,6 +18,7 @@ class _StationsScreenState extends State<StationsScreen> {
   List<Station> _stations = [];
   List<MenuCategory> _categories = [];
   bool _loading = true;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -24,24 +27,33 @@ class _StationsScreenState extends State<StationsScreen> {
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final stations = await repo.getStations();
-    final cats = await repo.getCategories();
-    if (!mounted) return;
-    setState(() {
-      _stations = stations;
-      _categories = cats;
-      _loading = false;
-    });
+    try {
+      final repo = context.read<PosRepository>();
+      final stations = await repo.getStations();
+      final cats = await repo.getCategories();
+      if (!mounted) return;
+      setState(() {
+        _stations = stations;
+        _categories = cats;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   String _routesText(Station s) {
-    if (s.type == StationType.expo) return 'Poora order (har item)';
+    if (s.type == StationType.expo) return 'Full order';
     final names = _categories
         .where((c) => c.stationId == s.id)
         .map((c) => c.name)
         .join(', ');
-    return names.isEmpty ? 'Koi category linked nahi' : names;
+    return names.isEmpty ? 'No linked categories' : names;
   }
 
   Future<void> _openForm([Station? existing]) async {
@@ -49,7 +61,7 @@ class _StationsScreenState extends State<StationsScreen> {
       context: context,
       builder: (_) => _StationDialog(existing: existing),
     );
-    if (saved == true) _load();
+    if (mounted && saved == true) _load();
   }
 
   Future<void> _delete(Station s) async {
@@ -72,24 +84,35 @@ class _StationsScreenState extends State<StationsScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Kitchen Stations')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(),
+        onPressed: _loading || _loadFailed ? null : () => _openForm(),
         icon: const Icon(Icons.add),
         label: const Text('Station'),
       ),
-      body: _loading
+      body: _loadFailed
+          ? Center(
+              child: FilledButton(
+                onPressed: _load,
+                child: const Text('Retry loading stations'),
+              ),
+            )
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : _stations.isEmpty
-              ? const EmptyHint(icon: Icons.print, text: 'Koi station nahi')
+              ? const EmptyHint(icon: Icons.print, text: 'No kitchen stations yet')
               : ListView.separated(
-                  padding: const EdgeInsets.only(bottom: 88),
+                  padding: const EdgeInsets.fromLTRB(
+                    AppDimensions.screenPadding, 8, AppDimensions.screenPadding, 88,
+                  ),
                   itemCount: _stations.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
                   itemBuilder: (_, i) {
                     final s = _stations[i];
                     final printer = s.printerIp == null
-                        ? 'Printer nahi (screen pe dikhega)'
+                        ? 'No printer configured'
                         : 'Printer ${s.printerIp}:${s.printerPort}';
-                    return ListTile(
+                    return InfoCard(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
                       onTap: () => _openForm(s),
                       leading: Icon(
                         s.type == StationType.expo
@@ -104,6 +127,7 @@ class _StationsScreenState extends State<StationsScreen> {
                       trailing: EditDeleteMenu(
                         onEdit: () => _openForm(s),
                         onDelete: () => _delete(s),
+                      ),
                       ),
                     );
                   },
@@ -151,7 +175,8 @@ class _StationDialogState extends State<_StationDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
       _error = null;
@@ -191,26 +216,26 @@ class _StationDialogState extends State<_StationDialog> {
                 controller: _name,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                    labelText: 'Naam', hintText: 'e.g. Pizza Make Table'),
+                    labelText: 'Station name', hintText: 'e.g. Pizza Make Table'),
                 validator: V.req,
               ),
               const SizedBox(height: 12),
-              SegmentedButton<StationType>(
-                segments: const [
-                  ButtonSegment(
-                      value: StationType.item, label: Text('Item station')),
-                  ButtonSegment(
-                      value: StationType.expo, label: Text('Cut Table')),
+              DropdownButtonFormField<StationType>(
+                initialValue: _type,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Station type'),
+                items: const [
+                  DropdownMenuItem(value: StationType.item, child: Text('Item station')),
+                  DropdownMenuItem(value: StationType.expo, child: Text('Cut Table')),
                 ],
-                selected: {_type},
-                onSelectionChanged: (s) => setState(() => _type = s.first),
+                onChanged: (type) => setState(() => _type = type ?? _type),
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   _type == StationType.item
-                      ? 'Sirf apni categories ke items ka docket'
-                      : 'Har order ka poora docket (saare items)',
+                      ? 'Receives tickets for routed items.'
+                      : 'Receives a ticket for every item in the order.',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),

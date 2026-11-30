@@ -14,42 +14,42 @@ class ItemAvatar extends StatelessWidget {
     required this.item,
     this.width,
     required this.height,
-    this.radius = 10,
+    this.radius = AppDimensions.buttonRadius,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Hero(
-      tag: 'menu-item-${item.id}',
+    final scheme = Theme.of(context).colorScheme;
+    final name = item.name.trim();
+    final avatar = ExcludeSemantics(
       child: Material(
-        type: MaterialType.transparency,
-        child: Container(
+        color: scheme.primaryContainer,
+        borderRadius: BorderRadius.circular(radius),
+        child: SizedBox(
           width: width,
           height: height,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppColors.peach, Color(0xFFFFDCC4)],
-            ),
-            borderRadius: BorderRadius.circular(radius),
-          ),
-          child: FractionallySizedBox(
-            heightFactor: 0.55,
-            child: FittedBox(
-              fit: BoxFit.contain,
-              child: Text(
-                item.name.isEmpty ? '?' : item.name[0].toUpperCase(),
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
+          child: Center(
+            child: SizedBox.square(
+              dimension: height * 0.55,
+              child: FittedBox(
+                fit: BoxFit.contain,
+                child: Text(
+                  name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: scheme.onPrimaryContainer,
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+
+    return HeroMode(
+      enabled: !MediaQuery.disableAnimationsOf(context),
+      child: Hero(tag: 'menu-item-${item.id}', child: avatar),
     );
   }
 }

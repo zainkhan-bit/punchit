@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../core/app_theme.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
@@ -21,106 +22,121 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   List<PlacedOrder> _orders = [];
   int _tab = 0;
   bool _loading = true;
-
-  late final Listenable _changes;
+  bool _loadFailed = false;
+  bool _openingPayment = false;
+  int _revision = 0;
+  late final PosRepository _repository;
 
   @override
   void initState() {
     super.initState();
-    _changes = context.read<PosRepository>().changes;
-    _changes.addListener(_load);
+    _repository = context.read<PosRepository>();
+    _repository.changes.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
-    _changes.removeListener(_load);
+    _repository.changes.removeListener(_load);
     super.dispose();
   }
 
   Future<void> _load() async {
+    final revision = ++_revision;
     final staff = context.read<OrderProvider>().loggedInStaff;
-    final orders = await context.read<PosRepository>().getOrders();
-    if (!mounted) return;
-    setState(() {
-      _orders = staff != null && staff.role == StaffRoles.server
-          ? orders.where((o) => o.server.id == staff.id).toList()
-          : orders;
-      _loading = false;
-    });
+    try {
+      final orders = await _repository.getOrders();
+      if (!mounted || revision != _revision) return;
+      setState(() {
+        _orders = staff?.role == StaffRoles.server
+            ? orders.where((order) => order.server.id == staff!.id).toList()
+            : orders;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted || revision != _revision) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   Future<void> _collect(PlacedOrder order) async {
+    if (_openingPayment || !order.isActive) return;
+    _openingPayment = true;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => CollectPaymentScreen(order: order),
     ));
+    if (!mounted) return;
+    _openingPayment = false;
     _load();
   }
 
   @override
   Widget build(BuildContext context) {
-    final active = _orders.where((o) => o.isActive).toList();
-    final history = _orders.where((o) => o.isPaid).toList();
-    final shown = _tab == 0 ? active : history;
+    final active = _orders.where((order) => order.isActive).toList();
+    final completed = _orders.where((order) => order.isPaid).toList();
+    final showingActive = _tab == 0;
+    final shown = showingActive ? active : completed;
 
     return Scaffold(
       bottomNavigationBar: RoleBottomNav(
-        items: serverNavItems,
+        items: const [
+          ...serverNavItems,
+          NavItem(Icons.account_circle_outlined, 'Profile'),
+        ],
         currentIndex: 1,
-        onTap: (i) => openServerTab(context, i),
+        onTap: (index) {
+          if (index != 1) openServerTab(context, index);
+        },
       ),
       body: SafeArea(
+        bottom: false,
         child: Column(
           children: [
             ScreenHeader(
-              title: 'Your orders',
-              subtitle: '${active.length} active · ${history.length} paid',
+              title: 'Manage your orders',
+              subtitle: _loading ? null : '${active.length} active · ${completed.length} paid',
               onBack: () => openServerTab(context, 0),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
               child: PillTabs(
-                options: ['Active · ${active.length}', 'History'],
+                options: const ['Active', 'Completed'],
                 selectedIndex: _tab,
-                onChanged: (i) => setState(() => _tab = i),
+                onChanged: (index) => setState(() => _tab = index),
               ),
             ),
             Expanded(
-              child: _loading
-                  ? const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: Align(
-                        alignment: Alignment.topCenter,
-                        child: SkeletonList(count: 3),
-                      ),
-                    )
-                  : RefreshIndicator(
+              child: RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppDimensions.screenPadding),
                   children: [
-                    if (shown.isEmpty)
-                      NoteBanner(
-                        text: _tab == 0 ? 'Koi active order nahi.' : 'Abhi koi paid order nahi.',
-                        type: NoteType.success,
+                    if (_loadFailed) ...[
+                      const NoteBanner(
+                        text: 'Could not refresh orders. Try again to see the latest status.',
+                        type: NoteType.warning,
                       ),
-                    for (final (i, o) in shown.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: FadeSlideIn(
-                          key: ValueKey('$_tab-${o.id}'),
-                          index: i,
+                      TextButton(onPressed: _load, child: const Text('Try again')),
+                    ],
+                    if (_loading)
+                      const SkeletonList(count: 3)
+                    else if (shown.isEmpty && !_loadFailed)
+                      Text(showingActive ? 'No active orders.' : 'No completed orders.')
+                    else
+                      for (final order in shown)
+                        Padding(
+                          key: ValueKey(order.id),
+                          padding: const EdgeInsets.only(bottom: 10),
                           child: OrderCard(
-                            order: o,
-                            onTap: _tab == 0 ? () => _collect(o) : null,
+                            order: order,
+                            onTap: showingActive && !_loadFailed ? () => _collect(order) : null,
                           ),
                         ),
-                      ),
-                    if (_tab == 0 && active.isNotEmpty)
-                      const NoteBanner(
-                        text: 'Payment lene ke liye order pe tap karo.',
-                        type: NoteType.success,
-                      ),
                   ],
                 ),
               ),

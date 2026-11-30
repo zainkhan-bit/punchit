@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
@@ -31,6 +32,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   bool _loading = true;
   bool _saving = false;
+  bool _loadFailed = false;
   String? _error;
 
   bool get _isEdit => widget.existing != null;
@@ -41,7 +43,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     final e = widget.existing;
     _name = TextEditingController(text: e?.name ?? '');
     _price = TextEditingController(
-        text: e == null ? '' : e.price.toStringAsFixed(0));
+        text: e == null ? '' : e.price.toString());
     _categoryId = e?.categoryId ?? widget.defaultCategoryId;
     _stationId = e?.stationId ?? 0;
     _available = e?.isAvailable ?? true;
@@ -50,21 +52,30 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final cats = await repo.getCategories();
-    final stations = await repo.getStations();
-    final groups = await repo.getModifierGroups();
-    if (!mounted) return;
-    setState(() {
-      _categories = cats;
-      _stations = stations.where((s) => s.type == StationType.item).toList();
-      _groups = groups;
-      if (!_categories.any((c) => c.id == _categoryId)) {
-        _categoryId = _categories.isNotEmpty ? _categories.first.id : null;
-      }
-      if (!_stations.any((s) => s.id == _stationId)) _stationId = 0;
-      _loading = false;
-    });
+    try {
+      final repo = context.read<PosRepository>();
+      final cats = await repo.getCategories();
+      final stations = await repo.getStations();
+      final groups = await repo.getModifierGroups();
+      if (!mounted) return;
+      setState(() {
+        _categories = cats;
+        _stations = stations.where((s) => s.type == StationType.item).toList();
+        _groups = groups;
+        if (!_categories.any((c) => c.id == _categoryId)) {
+          _categoryId = _categories.isNotEmpty ? _categories.first.id : null;
+        }
+        if (!_stations.any((s) => s.id == _stationId)) _stationId = 0;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   @override
@@ -77,11 +88,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   String get _categoryStationName {
     final cat = _categories.where((c) => c.id == _categoryId).firstOrNull;
     final st = _stations.where((s) => s.id == cat?.stationId).firstOrNull;
-    return st?.name ?? 'sirf Cut Table';
+    return st?.name ?? 'Cut Table only';
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
       _error = null;
@@ -113,18 +125,20 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
     return Scaffold(
       appBar: AppBar(title: Text(_isEdit ? 'Edit Product' : 'New Product')),
-      body: _loading
+      body: _loadFailed
+          ? Center(child: FilledButton(onPressed: _load, child: const Text('Retry loading product options')))
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppDimensions.screenPadding),
                 children: [
                   TextFormField(
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
-                      labelText: 'Product naam',
+                      labelText: 'Product name',
                       hintText: 'e.g. Chicken Tikka Pizza (M)',
                     ),
                     validator: V.req,
@@ -137,7 +151,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Price',
                       prefixText: 'Rs ',
-                      helperText: 'Tax ke bagair (tax bill pe lagega)',
+                      helperText: 'Before tax',
                     ),
                     validator: V.price,
                   ),
@@ -150,7 +164,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                         .map((c) => DropdownMenuItem(
                             value: c.id, child: Text(c.name)))
                         .toList(),
-                    validator: (v) => v == null ? 'Category select karo' : null,
+                    validator: (v) => v == null ? 'Select a category' : null,
                     onChanged: (v) => setState(() => _categoryId = v),
                   ),
                   const SizedBox(height: 16),
@@ -161,12 +175,12 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Kitchen station',
                       helperText:
-                          'Sirf tab badlo jab yeh item category se alag station pe banta ho',
+                          'Overrides the category station for this product',
                     ),
                     items: [
                       DropdownMenuItem<int>(
                         value: 0,
-                        child: Text('Category wala ($_categoryStationName)'),
+                        child: Text('Use category station ($_categoryStationName)'),
                       ),
                       ..._stations.map((s) => DropdownMenuItem<int>(
                           value: s.id, child: Text(s.name))),
@@ -178,7 +192,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('Available'),
                     subtitle: const Text(
-                        'Off karo to server ko "Not available" dikhega'),
+                        'Unavailable products are marked in the waiter menu.'),
                     value: _available,
                     onChanged: (v) => setState(() => _available = v),
                   ),
@@ -186,13 +200,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                   Text('Toppings / Options', style: t.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    'Jo groups select karoge woh is product pe punch karte waqt khulenge.',
+                    'Selected groups appear when staff add this product to an order.',
                     style: t.bodySmall,
                   ),
                   const SizedBox(height: 8),
                   if (_groups.isEmpty)
                     const Text(
-                        'Koi topping group nahi. "Toppings & Options" se banao.')
+                        'Create modifier groups in Toppings & Options.')
                   else
                     Wrap(
                       spacing: 8,
@@ -217,7 +231,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ],
               ),
             ),
-      bottomNavigationBar: _loading
+      bottomNavigationBar: _loading || _loadFailed
           ? null
           : SafeArea(
               child: Padding(

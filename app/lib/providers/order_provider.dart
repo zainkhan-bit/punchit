@@ -20,6 +20,12 @@ class OrderProvider extends ChangeNotifier {
 
   double get subtotal => cart.fold(0.0, (sum, c) => sum + c.lineTotal);
 
+  bool get hasUnsentOrder =>
+      cart.isNotEmpty ||
+      table != null ||
+      customerName.trim().isNotEmpty ||
+      customerPhone.trim().isNotEmpty;
+
   bool get isDineIn => orderType == OrderType.dineIn;
 
   bool get hasTableDetails => !isDineIn || (table != null && server != null);
@@ -34,11 +40,14 @@ class OrderProvider extends ChangeNotifier {
     resetOrder();
   }
 
-  void startOrder(OrderType type) {
+  bool startOrder(OrderType type, {bool discardDraft = false}) {
+    if (hasUnsentOrder && !discardDraft) return orderType == type;
+
     resetOrder(notify: false);
     orderType = type;
     server = loggedInStaff;
     notifyListeners();
+    return true;
   }
 
   void setTableDetails({

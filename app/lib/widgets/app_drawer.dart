@@ -11,15 +11,12 @@ import '../screens/admin/products_screen.dart';
 import '../screens/admin/restaurant_settings_screen.dart';
 import '../screens/admin/staff_screen.dart';
 import '../screens/admin/super_admin_screen.dart';
-import '../screens/choose_table_screen.dart';
 import '../screens/kitchen/kitchen_queue_screen.dart';
 import '../screens/login_screen.dart';
-import '../screens/order_type_screen.dart';
-import '../screens/your_orders_screen.dart';
+import '../screens/server_nav.dart';
 import 'sign_out_dialog.dart';
 import 'ui_kit.dart';
 
-/// Comprehensive Left Side Drawer for PunchIt Fusion SaaS Platform Navigation
 class AppDrawer extends StatelessWidget {
   const AppDrawer({super.key});
 
@@ -39,112 +36,46 @@ class AppDrawer extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
   }
 
+  void _openOrderTab(BuildContext context, int index) {
+    Navigator.pop(context);
+    openServerTab(context, index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final staff = context.watch<OrderProvider>().loggedInStaff;
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
 
     return Drawer(
+      backgroundColor: scheme.surface,
       child: SafeArea(
         child: Column(
           children: [
-            // Drawer Header
-            UserAccountsDrawerHeader(
-              decoration: const BoxDecoration(
-                gradient: AppGradients.hero,
-              ),
-              currentAccountPicture: CircleAvatar(
-                backgroundColor: AppColors.mintGreen,
-                child: Text(
-                  staff?.name.substring(0, 1).toUpperCase() ?? 'P',
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
-              ),
-              accountName: Text(
-                staff?.name ?? 'Employee',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-              ),
-              accountEmail: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.white24,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '${staff?.employeeCode ?? ''} · ${staff == null ? '' : StaffRoles.label(staff.role)}',
-                      style: const TextStyle(fontSize: 11, color: Colors.white),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Branch & Tenant Info
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkCard : AppColors.card,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.storefront_outlined, size: 20, color: AppColors.forestGreen),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'PunchIt Demo Restaurant',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            'Main Branch · Gulberg III',
-                            style: TextStyle(fontSize: 10, color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.unfold_more, size: 18, color: AppColors.textSecondary),
-                  ],
-                ),
-              ),
-            ),
-
-            const Divider(),
-
-            // Drawer Navigation Links
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.all(8),
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: _StaffIdentity(staff: staff),
+                  ),
+                  const Divider(),
                   _DrawerItem(
                     icon: Icons.dashboard_outlined,
                     label: 'Dashboard Overview',
-                    onTap: () => _navTo(context, staff?.isAdmin == true ? const AdminHomeScreen() : const OrderTypeScreen()),
+                    onTap: () => staff?.isAdmin == true
+                        ? _navTo(context, const AdminHomeScreen())
+                        : _openOrderTab(context, 0),
                   ),
                   _DrawerItem(
                     icon: Icons.add_shopping_cart_outlined,
                     label: 'POS Order Punching',
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.of(context).push(OrderTypeScreen.route());
-                    },
+                    onTap: () => _openOrderTab(context, 0),
                   ),
                   _DrawerItem(
                     icon: Icons.table_restaurant_outlined,
                     label: 'Tables & Floor Layout',
-                    onTap: () => _navTo(context, const ChooseTableScreen()),
+                    onTap: () => _openOrderTab(context, 2),
                   ),
                   _DrawerItem(
                     icon: Icons.kitchen_outlined,
@@ -154,14 +85,21 @@ class AppDrawer extends StatelessWidget {
                   _DrawerItem(
                     icon: Icons.receipt_long_outlined,
                     label: 'Active & Paid Orders',
-                    onTap: () => _navTo(context, const YourOrdersScreen()),
+                    onTap: () => _openOrderTab(context, 1),
                   ),
 
                   if (staff?.isAdmin == true) ...[
                     const Divider(height: 20),
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12, bottom: 4),
-                      child: Text('MANAGEMENT', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 4),
+                      child: Text(
+                        'MANAGEMENT',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                     _DrawerItem(
                       icon: Icons.restaurant_menu_outlined,
@@ -192,9 +130,16 @@ class AppDrawer extends StatelessWidget {
 
                   if (staff?.role == StaffRoles.superAdmin || staff?.role == StaffRoles.owner) ...[
                     const Divider(height: 20),
-                    const Padding(
-                      padding: EdgeInsets.only(left: 12, bottom: 4),
-                      child: Text('PLATFORM SAAS', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12, bottom: 4),
+                      child: Text(
+                        'PLATFORM SAAS',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
                     _DrawerItem(
                       icon: Icons.admin_panel_settings_outlined,
@@ -244,73 +189,90 @@ class _DrawerItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      leading: Icon(icon, size: 20, color: AppColors.forestGreen),
+      leading: Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
       title: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-      dense: true,
+      minTileHeight: AppDimensions.minTouchTarget,
       horizontalTitleGap: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppDimensions.buttonRadius)),
       onTap: onTap,
     );
   }
 }
 
-/// Profile Action Modal / BottomSheet
+class _StaffIdentity extends StatelessWidget {
+  const _StaffIdentity({required this.staff});
+
+  final Staff? staff;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final name = staff?.name.trim() ?? '';
+    final employee = staff;
+
+    return Row(
+      children: [
+        ExcludeSemantics(
+          child: CircleAvatar(
+            backgroundColor: scheme.primaryContainer,
+            foregroundColor: scheme.onPrimaryContainer,
+            child: Text(name.isEmpty ? 'P' : name.characters.first.toUpperCase()),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name.isEmpty ? 'Employee' : name,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              if (employee != null)
+                Text(
+                  '${employee.employeeCode} · ${StaffRoles.label(employee.role)}',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 void showProfileModal(BuildContext context) {
   final staff = context.read<OrderProvider>().loggedInStaff;
 
-  showModalBottomSheet(
+  showModalBottomSheet<void>(
     context: context,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-    ),
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(width: 40, height: 4, decoration: BoxDecoration(color: AppColors.divider, borderRadius: BorderRadius.circular(2))),
-          const SizedBox(height: 16),
-          CircleAvatar(
-            radius: 32,
-            backgroundColor: AppColors.forestGreen,
-            child: Text(
-              staff?.name.substring(0, 1).toUpperCase() ?? 'U',
-              style: const TextStyle(fontSize: 28, color: Colors.white, fontWeight: FontWeight.bold),
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StaffIdentity(staff: staff),
+            const SizedBox(height: 20),
+            PrimaryButton(
+              label: 'Sign Out',
+              onPressed: () async {
+                Navigator.pop(sheetContext);
+                if (!await confirmSignOut(context) || !context.mounted) return;
+                context.read<OrderProvider>().logout();
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
+                  (_) => false,
+                );
+              },
             ),
-          ),
-          const SizedBox(height: 12),
-          Text(staff?.name ?? 'Employee User', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Text(
-            'Employee Code: ${staff?.employeeCode ?? '-'} · ${staff == null ? '' : StaffRoles.label(staff.role)}',
-            style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 16),
-          const Divider(),
-          const ListTile(
-            leading: Icon(Icons.store, color: AppColors.forestGreen),
-            title: Text('PunchIt Demo Restaurant'),
-            subtitle: Text('Gulberg III Main Branch'),
-          ),
-          const ListTile(
-            leading: Icon(Icons.verified_user_outlined, color: AppColors.forestGreen),
-            title: Text('Security Status'),
-            subtitle: Text('JWT Authenticated · Active Shift'),
-          ),
-          const SizedBox(height: 16),
-          PrimaryButton(
-            label: 'Sign Out',
-            onPressed: () async {
-              Navigator.pop(ctx);
-              if (!await confirmSignOut(context) || !context.mounted) return;
-              context.read<OrderProvider>().logout();
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute<void>(builder: (_) => const LoginScreen()),
-                (_) => false,
-              );
-            },
-          ),
-        ],
+          ],
+        ),
       ),
     ),
   );

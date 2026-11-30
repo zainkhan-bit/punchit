@@ -7,7 +7,7 @@ void showMessage(BuildContext context, String msg, {bool error = false}) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(
-      content: Text(msg),
+      content: Text(msg, style: error ? TextStyle(color: cs.onError) : null),
       backgroundColor: error ? cs.error : null,
     ));
 }
@@ -17,14 +17,15 @@ Future<bool> confirmDelete(BuildContext context, String what) async {
     context: context,
     builder: (ctx) => AlertDialog(
       title: Text('$what delete karna hai?'),
-      content: const Text('Yeh wapas nahi aayega.'),
+      content: const SingleChildScrollView(child: Text('Yeh wapas nahi aayega.')),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel')),
         FilledButton(
           style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error),
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError),
           onPressed: () => Navigator.pop(ctx, true),
           child: const Text('Delete'),
         ),
@@ -44,6 +45,7 @@ class EditDeleteMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
+      tooltip: 'Edit or delete',
       onSelected: (v) {
         if (v == 'edit') {
           onEdit();
@@ -72,7 +74,7 @@ class EmptyHint extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme.outline;
+    final c = Theme.of(context).colorScheme.onSurfaceVariant;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -106,10 +108,17 @@ class SaveButton extends StatelessWidget {
     return FilledButton(
       onPressed: saving ? null : onPressed,
       child: saving
-          ? const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2))
+          ? Semantics(
+              liveRegion: true,
+              label: label,
+              child: SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            )
           : Text(label),
     );
   }
@@ -130,7 +139,12 @@ class FormError extends StatelessWidget {
         children: [
           Icon(Icons.error_outline, color: cs.error, size: 18),
           const SizedBox(width: 6),
-          Expanded(child: Text(message!, style: TextStyle(color: cs.error))),
+          Expanded(
+            child: Semantics(
+              liveRegion: true,
+              child: Text(message!, style: TextStyle(color: cs.error)),
+            ),
+          ),
         ],
       ),
     );

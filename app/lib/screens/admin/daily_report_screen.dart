@@ -21,43 +21,52 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   int _busyTables = 0;
   int _totalTables = 0;
   bool _loading = true;
-  late final Listenable _changes;
+  late final PosRepository _repository;
+  bool _loadFailed = false;
+  bool _hasData = false;
+  int _loadRevision = 0;
+  DateTime _reportDate = DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _changes = context.read<PosRepository>().changes;
-      _changes.addListener(_load);
-      _load();
-    });
+    _repository = context.read<PosRepository>();
+    _repository.changes.addListener(_load);
+    _load();
   }
 
   @override
   void dispose() {
-    if (mounted) {
-      try {
-        _changes.removeListener(_load);
-      } catch (_) {}
-    }
+    _repository.changes.removeListener(_load);
     super.dispose();
   }
 
   Future<void> _load() async {
+    final revision = ++_loadRevision;
     try {
-      final repo = context.read<PosRepository>();
-      final orders = await repo.getOrders();
-      final halls = await repo.getHalls();
-      final tables = [for (final h in halls) ...await repo.getTables(h.id)];
-      if (!mounted) return;
+      final orders = await _repository.getOrders();
+      final halls = await _repository.getHalls();
+      final tables = [for (final hall in halls) ...await _repository.getTables(hall.id)];
+      if (!mounted || revision != _loadRevision) return;
+      final today = DateTime.now();
       setState(() {
-        _paid = orders.where((o) => o.isPaid).toList();
+        _reportDate = today;
+        _paid = orders.where((order) {
+          final closed = order.closedAt?.toLocal();
+          return order.isPaid && closed != null && DateUtils.isSameDay(closed, today);
+        }).toList();
         _totalTables = tables.length;
-        _busyTables = tables.where((t) => t.status != TableStatus.free).length;
+        _busyTables = tables.where((table) => table.status != TableStatus.free).length;
         _loading = false;
+        _loadFailed = false;
+        _hasData = true;
       });
-    } catch (e, st) {
-      debugPrint('DailyReportScreen load error: $e\n$st');
+    } catch (_) {
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
     }
   }
 
@@ -66,7 +75,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   Map<int, double> get _salesByHour {
     final map = <int, double>{};
     for (final o in _paid) {
-      final h = o.closedAt!.hour;
+      final h = o.closedAt!.toLocal().hour;
       map[h] = (map[h] ?? 0) + o.total;
     }
     return map;
@@ -75,7 +84,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
   Map<String, List<PlacedOrder>> get _byMethod {
     final map = <String, List<PlacedOrder>>{};
     for (final o in _paid) {
-      final name = o.paymentMethod?.name ?? '-';
+      final name = o.paymentMethod?.name ?? 'Unspecified';
       map.putIfAbsent(name, () => []).add(o);
     }
     return map;
@@ -94,7 +103,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           children: [
             ScreenHeader(
               title: 'Daily report',
-              subtitle: longDateLabel(DateTime.now()),
+              subtitle: longDateLabel(_reportDate),
             ),
             Expanded(
               child: _loading
@@ -108,72 +117,89 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.all(AppDimensions.screenPadding),
                         children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: StatTile(
-                                  label: 'Total sales',
-                                  value: rs(_sales),
-                                  count: _sales,
-                                  format: rs,
-                                ),
+                          if (_loadFailed) ...[
+                            InfoCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(_hasData
+                                      ? 'Could not refresh. Showing the last loaded report.'
+                                      : 'Could not load the daily report.'),
+                                  FilledButton(onPressed: _load, child: const Text('Try again')),
+                                ],
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: StatTile(
-                                  label: 'Completed orders',
-                                  value: '${_paid.length}',
-                                  count: _paid.length,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          InfoCard(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_hasData) ...[
+                            Row(
                               children: [
-                                const Text(
-                                  'Sales through the day',
-                                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                Expanded(
+                                  child: StatTile(
+                                    label: 'Total sales',
+                                    value: rs(_sales),
+                                    count: _sales,
+                                    format: rs,
+                                  ),
                                 ),
-                                const SizedBox(height: 12),
-                                if (_paid.isEmpty)
-                                  const Text(
-                                    'Aaj abhi koi payment nahi hui.',
-                                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                                  )
-                                else
-                                  _SalesChart(salesByHour: _salesByHour),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: StatTile(
+                                    label: 'Paid orders',
+                                    value: '${_paid.length}',
+                                    count: _paid.length,
+                                  ),
+                                ),
                               ],
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Payment breakdown',
-                            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                          ),
-                          const SizedBox(height: 6),
-                          if (_byMethod.isEmpty)
-                            const AmountRow('Koi payment nahi', '-'),
-                          for (final e in _byMethod.entries)
-                            AmountRow(
-                              '${e.key} · ${e.value.length} orders',
-                              rs(e.value.fold(0.0, (sum, o) => sum + o.total)),
+                            const SizedBox(height: 12),
+                            InfoCard(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Sales through the day',
+                                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  if (_paid.isEmpty)
+                                    const Text(
+                                      'No payments recorded for this day.',
+                                      style: TextStyle(fontSize: 12),
+                                    )
+                                  else
+                                    _SalesChart(salesByHour: _salesByHour),
+                                ],
+                              ),
                             ),
-                          const Divider(color: AppColors.divider, height: 20),
-                          AmountRow('Tables occupied', '$_busyTables / $_totalTables', bold: true),
-                          const SizedBox(height: 12),
-                          ListRowCard(
-                            title: 'Order history',
-                            subtitle: 'Completed orders aur payments',
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(builder: (_) => const OrderHistoryScreen()),
+                            const SizedBox(height: 16),
+                            const Text(
+                              'Payment breakdown',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                             ),
-                          ),
-                          const SizedBox(height: 16),
+                            const SizedBox(height: 6),
+                            if (_byMethod.isEmpty)
+                              const AmountRow('No payments', '-'),
+                            for (final e in _byMethod.entries)
+                              AmountRow(
+                                '${e.key} · ${e.value.length} orders',
+                                rs(e.value.fold(0.0, (sum, o) => sum + o.total)),
+                              ),
+                            const Divider(height: 20),
+                            AmountRow('Tables occupied now', '$_busyTables / $_totalTables', bold: true),
+                            const SizedBox(height: 12),
+                            ListRowCard(
+                              title: 'Order history',
+                              subtitle: 'Completed orders and payments',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(builder: (_) => const OrderHistoryScreen()),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ],
                         ],
                       ),
                     ),
@@ -203,53 +229,46 @@ class _SalesChart extends StatelessWidget {
     final hours = [for (var h = start; h <= last; h++) h];
     final maxValue = salesByHour.values.reduce((a, b) => a > b ? a : b);
 
-    return SizedBox(
-      height: 140,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final h in hours)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TweenAnimationBuilder<double>(
-                      tween: Tween<double>(
-                        begin: 0,
-                        end: (salesByHour[h] ?? 0) / maxValue,
-                      ),
-                      duration: const Duration(milliseconds: 700),
-                      curve: Curves.easeOutCubic,
-                      builder: (_, ratio, __) => Container(
-                        height: 100 * ratio + 4,
-                        decoration: BoxDecoration(
-                          gradient: (salesByHour[h] ?? 0) == maxValue
-                              ? const LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [AppColors.primaryLight, AppColors.primary],
-                                )
-                              : null,
-                          color: (salesByHour[h] ?? 0) == maxValue ? null : AppColors.peach,
-                          borderRadius: BorderRadius.circular(6),
-                          boxShadow: (salesByHour[h] ?? 0) == maxValue
-                              ? AppShadows.button
-                              : null,
+    final colors = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minWidth: constraints.maxWidth),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final hour in hours)
+                SizedBox(
+                  width: 48,
+                  child: Semantics(
+                    label: '${_hourLabel(hour)}, ${rs(salesByHour[hour] ?? 0)}',
+                    excludeSemantics: true,
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 20,
+                          height: maxValue <= 0
+                              ? 4
+                              : 4 + 100 * ((salesByHour[hour] ?? 0) / maxValue).clamp(0.0, 1.0),
+                          decoration: BoxDecoration(
+                            color: colors.primary,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
                         ),
-                      ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _hourLabel(hour),
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _hourLabel(h),
-                      style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

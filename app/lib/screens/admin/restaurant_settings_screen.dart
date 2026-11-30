@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_theme.dart';
+import '../../data/mock_pos_repository.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/ui_kit.dart';
@@ -25,6 +27,14 @@ class _RestaurantSettingsScreenState extends State<RestaurantSettingsScreen> {
   int _halls = 0;
   int _tables = 0;
   int _stations = 0;
+  bool _loadFailed = false;
+  bool _resetting = false;
+  int _loadRevision = 0;
+
+  bool get _canResetDemo =>
+      kDebugMode &&
+      const bool.fromEnvironment('PUNCHIT_DEMO_MODE') &&
+      context.read<PosRepository>() is MockPosRepository;
 
   @override
   void initState() {
@@ -33,48 +43,64 @@ class _RestaurantSettingsScreenState extends State<RestaurantSettingsScreen> {
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final settings = await repo.getSettings();
-    final methods = await repo.getPaymentMethods();
-    final halls = await repo.getHalls();
-    final tables = [for (final h in halls) ...await repo.getTables(h.id)];
-    final stations = await repo.getStations();
-    if (!mounted) return;
-    setState(() {
-      _settings = settings;
-      _methods = methods.where((m) => m.isActive).toList();
-      _halls = halls.length;
-      _tables = tables.length;
-      _stations = stations.length;
-    });
+    final revision = ++_loadRevision;
+    try {
+      final repo = context.read<PosRepository>();
+      final settings = await repo.getSettings();
+      final methods = await repo.getPaymentMethods();
+      final halls = await repo.getHalls();
+      final tables = [for (final h in halls) ...await repo.getTables(h.id)];
+      final stations = await repo.getStations();
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _loadFailed = false;
+        _settings = settings;
+        _methods = methods.where((m) => m.isActive).toList();
+        _halls = halls.length;
+        _tables = tables.length;
+        _stations = stations.length;
+      });
+    } catch (_) {
+      if (!mounted || revision != _loadRevision) return;
+      setState(() => _loadFailed = true);
+    }
   }
 
   Future<void> _open(Widget page) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-    _load();
+    if (mounted) _load();
   }
 
   Future<void> _resetData() async {
+    if (!_canResetDemo || _resetting) return;
     final repo = context.read<PosRepository>();
     final messenger = ScaffoldMessenger.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Demo data reset karna hai?'),
+        title: const Text('Reset demo data?'),
         content: const Text(
-          'Saare orders, menu, staff aur settings shuru wali halat pe wapas aa jayenge.',
+          'This restores the sample orders, menu, staff, and settings.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, reset')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Reset demo data')),
         ],
       ),
     );
-    if (ok != true) return;
-    await repo.resetDemoData();
-    if (!mounted) return;
-    messenger.showSnackBar(const SnackBar(content: Text('Demo data reset ho gaya')));
-    _load();
+    if (!mounted || ok != true || _resetting) return;
+    setState(() => _resetting = true);
+    try {
+      await repo.resetDemoData();
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(content: Text('Demo data reset')));
+      await _load();
+    } catch (_) {
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(content: Text('Could not reset demo data')));
+    } finally {
+      if (mounted) setState(() => _resetting = false);
+    }
   }
 
   String _pct(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
@@ -94,54 +120,61 @@ class _RestaurantSettingsScreenState extends State<RestaurantSettingsScreen> {
           children: [
             ScreenHeader(
               title: 'Restaurant settings',
-              subtitle: _settings?.restaurantName ?? 'Manager access only',
+              subtitle: _settings?.restaurantName,
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: RefreshIndicator(
+                onRefresh: _load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(AppDimensions.screenPadding),
                 children: [
+                  if (_loadFailed) ...[
+                    const NoteBanner(text: 'Could not load restaurant details.', type: NoteType.warning),
+                    TextButton(onPressed: _load, child: const Text('Try again')),
+                  ],
                   ListRowCard(
                     title: 'Halls & tables',
-                    subtitle: '$_tables tables · $_halls halls',
+                    subtitle: _settings == null ? 'Dining areas and seating' : '$_tables tables · $_halls halls',
                     onTap: () => _open(const FloorScreen()),
                   ),
                   const SizedBox(height: 10),
                   ListRowCard(
                     title: 'Kitchen stations',
-                    subtitle: '$_stations stations aur printers',
+                    subtitle: _settings == null ? 'Kitchen routing and printers' : '$_stations stations · Printer setup',
                     onTap: () => _open(const StationsScreen()),
                   ),
                   const SizedBox(height: 10),
                   ListRowCard(
                     title: 'Tax & payments',
                     subtitle: _settings == null
-                        ? '-'
-                        : '$taxText · Service ${_pct(_settings!.serviceChargePercent)}%',
+                        ? 'Payment methods and receipt settings'
+                        : [if (taxText.isNotEmpty) taxText, 'Service ${_pct(_settings!.serviceChargePercent)}%'].join(' · '),
                     onTap: () => _open(const TaxSettingsScreen()),
                   ),
                   const SizedBox(height: 10),
                   ListRowCard(
                     title: 'Categories',
-                    subtitle: 'Pizza, Burgers, Drinks',
+                    subtitle: 'Menu groups and default stations',
                     onTap: () => _open(const CategoriesScreen()),
                   ),
                   const SizedBox(height: 10),
                   ListRowCard(
                     title: 'Toppings & options',
-                    subtitle: 'Crust, extra cheese, add-ons',
+                    subtitle: 'Modifier groups and selection rules',
                     onTap: () => _open(const ModifierGroupsScreen()),
                   ),
-                  const SizedBox(height: 16),
-                  const NoteBanner(text: 'Changes naye orders pe foran lag jati hain.'),
-                  const SizedBox(height: 16),
-                  ListRowCard(
-                    title: 'Reset demo data',
-                    subtitle: 'Data phone mein save hota hai. Yahan se shuru wala data wapas lao.',
-                    trailing: const Icon(Icons.restart_alt, color: AppColors.primary),
-                    onTap: _resetData,
-                  ),
-                  const SizedBox(height: 16),
+                  if (_canResetDemo) ...[
+                    const SizedBox(height: 16),
+                    ListRowCard(
+                      title: 'Reset demo data',
+                      subtitle: 'Restore the original sample records',
+                      trailing: const Icon(Icons.restart_alt),
+                      onTap: _resetting ? null : _resetData,
+                    ),
+                  ],
                 ],
+                ),
               ),
             ),
           ],

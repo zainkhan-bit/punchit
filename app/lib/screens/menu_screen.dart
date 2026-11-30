@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -26,6 +28,8 @@ class _MenuScreenState extends State<MenuScreen> {
   String _search = '';
   final _searchCtrl = TextEditingController();
   bool _loading = true;
+  bool _loadFailed = false;
+  bool _leaving = false;
 
   @override
   void initState() {
@@ -46,14 +50,26 @@ class _MenuScreenState extends State<MenuScreen> {
 
   Future<void> _load() async {
     final repo = context.read<PosRepository>();
-    final cats = await repo.getCategories();
-    final items = await repo.getMenuItems();
-    if (!mounted) return;
     setState(() {
-      _categories = cats;
-      _items = items;
-      _loading = false;
+      _loading = true;
+      _loadFailed = false;
     });
+    try {
+      final (categories, items) = await (repo.getCategories(), repo.getMenuItems()).wait;
+      if (!mounted) return;
+      setState(() {
+        _categories = categories;
+        _items = items;
+        if (_categoryIndex > categories.length) _categoryIndex = 0;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   List<MenuItem> get _visibleItems {
@@ -61,8 +77,8 @@ class _MenuScreenState extends State<MenuScreen> {
       final q = _search.toLowerCase();
       return _items.where((i) => i.name.toLowerCase().contains(q)).toList();
     }
-    if (_categories.isEmpty) return _items;
-    final catId = _categories[_categoryIndex].id;
+    if (_categoryIndex == 0) return _items;
+    final catId = _categories[_categoryIndex - 1].id;
     return _items.where((i) => i.categoryId == catId).toList();
   }
 
@@ -75,7 +91,7 @@ class _MenuScreenState extends State<MenuScreen> {
     if (!item.isAvailable) return _notAvailable(item);
     final order = context.read<OrderProvider>();
     final cartItem = await ItemOptionsScreen.open(context, item);
-    if (cartItem != null) order.addToCart(cartItem);
+    if (mounted && cartItem != null) order.addToCart(cartItem);
   }
 
   void _quickAdd(MenuItem item) {
@@ -94,158 +110,170 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
-  Future<bool> _confirmDiscard() async {
-    final res = await showDialog<bool>(
+  Future<void> _leaveWithDraft(OrderProvider order) async {
+    if (_leaving) return;
+    _leaving = true;
+    final discard = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Order discard karna hai?'),
-        content: const Text('Cart mein items hain, woh delete ho jayenge.'),
+        scrollable: true,
+        title: const Text('Leave the menu?'),
+        content: const Text('You can resume this unsent order from the dashboard.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, discard')),
+          TextButton(
+            autofocus: true,
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Stay here'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep draft'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard draft'),
+          ),
         ],
       ),
     );
-    return res ?? false;
+    _leaving = false;
+    if (!mounted || discard == null) return;
+    if (discard) order.resetOrder();
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     final order = context.watch<OrderProvider>();
+    final theme = Theme.of(context);
     final items = _visibleItems;
+    final title = order.isDineIn ? 'Dine-in · Table ${order.table?.tableNumber ?? '—'}' : 'Take an order';
     final subtitle = order.isDineIn
-        ? '${order.hall?.name ?? ''} · T${order.table?.tableNumber ?? '-'} · ${order.server?.name ?? ''}'
+        ? [order.hall?.name, order.server?.name].nonNulls.join(' · ')
         : (order.customerName.isEmpty ? 'Takeaway' : 'Takeaway · ${order.customerName}');
-    const small = TextStyle(fontSize: 10, color: AppColors.textSecondary);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final section = _search.isNotEmpty
+        ? 'SEARCH RESULTS'
+        : _categoryIndex == 0
+            ? 'All items'
+            : _categories[_categoryIndex - 1].name.toUpperCase();
 
     return PopScope(
-      canPop: order.cart.isEmpty,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        final discard = await _confirmDiscard();
-        if (discard && context.mounted) {
-          order.resetOrder();
-          Navigator.of(context).pop();
-        }
+      canPop: !order.hasUnsentOrder,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveWithDraft(order);
       },
       child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              ScreenHeader(
-                title: 'Take an order',
-                subtitle: subtitle,
-                trailing: order.isDineIn
-                    ? IconButton(
-                  tooltip: 'Table badlo',
-                  icon: const Icon(Icons.table_restaurant_outlined),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const ChooseTableScreen(changeOnly: true),
-                    ),
-                  ),
-                )
-                    : null,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Container(
-                  decoration: const BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.all(Radius.circular(12)),
-                    boxShadow: AppShadows.soft,
-                  ),
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (v) => setState(() => _search = v.trim()),
-                    decoration: InputDecoration(
-                      hintText: 'Search menu',
-                      filled: false,
-                      hintStyle: const TextStyle(fontSize: 13),
-                      prefixIcon: const Icon(Icons.search, size: 20),
-                      suffixIcon: _search.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: 'Search clear karo',
-                              icon: const Icon(Icons.close, size: 18),
-                              onPressed: _clearSearch,
-                            ),
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                  ),
-                ),
-              ),
-              if (_search.isEmpty && _categories.isNotEmpty)
-                PillScroller(
-                  options: [for (final c in _categories) c.name],
-                  selectedIndex: _categoryIndex,
-                  onChanged: (i) => setState(() => _categoryIndex = i),
-                ),
-              Expanded(
-                child: _loading
-                    ? const Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: SkeletonList(count: 4, itemHeight: 76),
-                        ),
-                      )
-                    : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          _search.isNotEmpty
-                              ? 'SEARCH RESULTS'
-                              : _categories.isEmpty
-                              ? 'MENU'
-                              : _categories[_categoryIndex].name.toUpperCase(),
-                          style: small,
-                        ),
-                        const Spacer(),
-                        Text('${items.length} items', style: small),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    if (items.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: Text('Koi item nahi mila')),
-                      ),
-                    for (final (i, item) in items.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: FadeSlideIn(
-                          key: ValueKey(item.id),
-                          index: i,
-                          child: _MenuItemCard(
-                            item: item,
-                            qtyInCart: order.cart
-                                .where((c) => c.item.id == item.id)
-                                .fold(0, (s, c) => s + c.quantity),
-                            onTap: () => _openOptions(item),
-                            onAdd: () => _quickAdd(item),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
+        bottomNavigationBar: keyboardOpen
+            ? null
+            : SafeArea(
+                top: false,
+                minimum: const EdgeInsets.all(AppDimensions.screenPadding),
                 child: PrimaryButton(
                   label: order.cart.isEmpty
-                      ? 'Items add karo'
+                      ? 'View order'
                       : 'View order · ${order.itemCount} items · ${rs(order.subtotal)}',
                   onPressed: order.cart.isEmpty
                       ? null
                       : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const OrderSummaryScreen()),
-                  ),
+                          MaterialPageRoute<void>(builder: (_) => const OrderSummaryScreen()),
+                        ),
+                ),
+              ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              ScreenHeader(
+                title: title,
+                subtitle: subtitle,
+                trailing: order.isDineIn
+                    ? IconButton(
+                        tooltip: 'Table badlo',
+                        icon: const Icon(Icons.table_restaurant_outlined),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ChooseTableScreen(changeOnly: true),
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
+              Expanded(
+                child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.only(bottom: AppDimensions.screenPadding),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                      child: TextField(
+                        controller: _searchCtrl,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (value) => setState(() => _search = value.trim()),
+                        decoration: InputDecoration(
+                          labelText: 'Search menu',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _search.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Search clear karo',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: _clearSearch,
+                                ),
+                        ),
+                      ),
+                    ),
+                    if (_search.isEmpty && _categories.isNotEmpty)
+                      PillScroller(
+                        options: ['All items', for (final category in _categories) category.name],
+                        selectedIndex: _categoryIndex,
+                        onChanged: (index) => setState(() => _categoryIndex = index),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_loading)
+                            const SkeletonList(count: 4, itemHeight: 76)
+                          else if (_loadFailed) ...[
+                            const NoteBanner(
+                              text: 'Could not load the menu. Try again.',
+                              type: NoteType.error,
+                            ),
+                            TextButton(onPressed: _load, child: const Text('Try again')),
+                          ] else ...[
+                            Text(
+                              _categoryIndex == 0 && _search.isEmpty && _categories.isNotEmpty
+                                  ? 'Menu · ${items.length} items'
+                                  : section,
+                              style: theme.textTheme.labelLarge,
+                            ),
+                            const SizedBox(height: 8),
+                            if (items.isEmpty)
+                              Text(
+                                _search.isNotEmpty ? 'No items match your search.' : 'No items in this category.',
+                                style: theme.textTheme.bodyMedium,
+                              ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    if (!_loading && !_loadFailed)
+                      for (final item in items)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                          child: _MenuItemCard(
+                            key: ValueKey(item.id),
+                            item: item,
+                            qtyInCart: order.cart
+                                .where((line) => line.item.id == item.id)
+                                .fold(0, (count, line) => count + line.quantity),
+                            onTap: () => _openOptions(item),
+                            onAdd: () => _quickAdd(item),
+                          ),
+                        ),
+                  ],
                 ),
               ),
             ],
@@ -263,6 +291,7 @@ class _MenuItemCard extends StatelessWidget {
   final VoidCallback onAdd;
 
   const _MenuItemCard({
+    super.key,
     required this.item,
     required this.qtyInCart,
     required this.onTap,
@@ -271,61 +300,52 @@ class _MenuItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final details = !item.isAvailable
-        ? 'Not available'
+        ? 'Unavailable'
         : item.hasOptions
-        ? item.modifierGroups.map((g) => g.name).join(' · ')
-        : 'Tap for comment & qty';
+            ? item.modifierGroups.map((group) => group.name).join(' · ')
+            : null;
 
-    return Opacity(
-      opacity: item.isAvailable ? 1 : 0.45,
-      child: InfoCard(
-        onTap: onTap,
-        padding: const EdgeInsets.fromLTRB(12, 12, 4, 12),
-        child: Row(
-          children: [
-            ItemAvatar(item: item, width: 44, height: 44),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                  ),
+    return InfoCard(
+      onTap: item.isAvailable ? onTap : null,
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+      child: Row(
+        children: [
+          ItemAvatar(item: item, width: 44, height: 44),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.name, style: theme.textTheme.titleSmall),
+                Text(rs(item.price), style: TextStyle(color: scheme.onSurfaceVariant)),
+                if (details != null)
                   Text(
                     details,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: item.isAvailable
-                          ? AppColors.textSecondary
-                          : Theme.of(context).colorScheme.error,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: item.isAvailable ? scheme.onSurfaceVariant : scheme.error,
                     ),
                   ),
-                  Text(
-                    rs(item.price),
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ],
+                if (qtyInCart > 0)
+                  Text('$qtyInCart in order', style: TextStyle(color: scheme.primary)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Semantics(
+            label: 'Add ${item.name}',
+            child: IconButton.filledTonal(
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(AppDimensions.minTouchTarget),
               ),
-            ),
-            if (qtyInCart > 0)
-              Text('×$qtyInCart',
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-            IconButton(
               tooltip: 'Add',
-              onPressed: onAdd,
-              icon: const Icon(Icons.add, color: AppColors.primary),
+              onPressed: item.isAvailable ? onAdd : null,
+              icon: const Icon(Icons.add),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -24,6 +24,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
   String _search = '';
   String? _banner;
   bool _loading = true;
+  bool _loadFailed = false;
+  int _loadRevision = 0;
 
   @override
   void initState() {
@@ -32,15 +34,27 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final cats = await repo.getCategories();
-    final items = await repo.getMenuItems();
-    if (!mounted) return;
-    setState(() {
-      _categories = cats;
-      _items = items;
-      _loading = false;
-    });
+    final revision = ++_loadRevision;
+    final selectedCategory = _categoryFilter;
+    try {
+      final repo = context.read<PosRepository>();
+      final cats = await repo.getCategories();
+      final items = await repo.getMenuItems();
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _categoryIndex = cats.indexWhere((category) => category.id == selectedCategory) + 1;
+        _categories = cats;
+        _items = items;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
   int? get _categoryFilter =>
@@ -60,7 +74,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _openForm([MenuItem? existing]) async {
     if (_categories.isEmpty) {
-      showMessage(context, 'Pehle koi category banao', error: true);
+      showMessage(context, 'Create a category before adding a product.', error: true);
       return;
     }
     final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
@@ -69,10 +83,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
         defaultCategoryId: _categoryFilter,
       ),
     ));
-    if (saved == true) {
+    if (mounted && saved == true) {
       setState(() => _banner = existing == null
-          ? 'Naya product menu mein add ho gaya.'
-          : 'Changes save ho gaye. Server menu update ho gaya.');
+          ? 'Product added to the menu.'
+          : 'Product changes saved.');
       _load();
     }
   }
@@ -102,7 +116,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
     try {
       await context.read<PosRepository>().deleteMenuItem(item.id);
       if (!mounted) return;
-      setState(() => _banner = '${item.name} delete ho gaya.');
+      setState(() => _banner = '${item.name} deleted.');
       _load();
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -112,6 +126,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final visible = _visible;
+    final colors = Theme.of(context).colorScheme;
     final unavailable = _items.where((i) => !i.isAvailable).length;
 
     return Scaffold(
@@ -143,7 +158,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   const SizedBox(height: 10),
                   Container(
                     decoration: BoxDecoration(
-                      color: AppColors.card,
+                      color: colors.surface,
+                      border: Border.all(color: colors.outlineVariant),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: TextField(
@@ -170,10 +186,17 @@ class _ProductsScreenState extends State<ProductsScreen> {
               onChanged: (i) => setState(() => _categoryIndex = i),
             ),
             Expanded(
-              child: _loading
+              child: _loadFailed
+                  ? Center(child: FilledButton(onPressed: _load, child: const Text('Retry loading products')))
+                  : _loading
                   ? const Center(child: CircularProgressIndicator())
                   : visible.isEmpty
-                      ? const EmptyHint(icon: Icons.fastfood, text: 'Koi product nahi mila')
+                      ? const SingleChildScrollView(
+                          child: EmptyHint(
+                            icon: Icons.fastfood,
+                            text: 'No matching products',
+                          ),
+                        )
                       : ListView(
                           padding: const EdgeInsets.all(16),
                           children: [
@@ -193,7 +216,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             ),
             Padding(
               padding: const EdgeInsets.all(16),
-              child: PrimaryButton(label: 'Add a product', onPressed: () => _openForm()),
+              child: PrimaryButton(label: 'Add a product', onPressed: _loading || _loadFailed ? null : () => _openForm()),
             ),
           ],
         ),
@@ -219,6 +242,7 @@ class _ProductCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final groups = item.modifierGroups.map((g) => g.name).join(', ');
     return InfoCard(
       onTap: onTap,
@@ -240,19 +264,22 @@ class _ProductCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   '$category · ${rs(item.price)} · ${item.isAvailable ? 'Available' : 'Unavailable'}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
                 if (groups.isNotEmpty)
                   Text(
                     groups,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 11, color: AppColors.primary),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.primary),
                   ),
               ],
             ),
           ),
-          Switch(value: item.isAvailable, onChanged: onToggle),
+          Semantics(
+            label: 'Availability for ${item.name}',
+            child: Switch(value: item.isAvailable, onChanged: onToggle),
+          ),
           EditDeleteMenu(onEdit: onTap, onDelete: onDelete),
         ],
       ),

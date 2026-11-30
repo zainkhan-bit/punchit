@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -25,29 +27,40 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
   final _refCtrl = TextEditingController();
   final _discountCtrl = TextEditingController();
   String? _preset;
+  bool _cashEdited = false;
+  bool _loading = true;
+  bool _loadFailed = false;
   bool _paying = false;
+  bool _needsStatusCheck = false;
+  bool _orderUnavailable = false;
   String? _error;
 
   PlacedOrder get _order => widget.order;
   PaymentMethod? get _method => _methods.isEmpty ? null : _methods[_methodIndex];
-  bool get _isCash => _method?.name.toLowerCase() == 'cash';
+  bool get _isCash => _method?.name.trim().toLowerCase() == 'cash';
 
-  BillBreakdown? get _bill => _method == null || _settings == null
-      ? null
-      : BillCalculator.calculate(
-    subtotal: _order.subtotal,
-    discount: _discount,
-    method: _method!,
-    settings: _settings!,
-    isDineIn: _order.isDineIn,
-  );
+  double? _amount(String input) {
+    final value = double.tryParse(input.replaceAll(',', '').trim());
+    return value != null && value.isFinite && value >= 0 ? value : null;
+  }
 
-  double get _discount =>
-      double.tryParse(_discountCtrl.text.replaceAll(',', '').trim()) ?? 0;
+  double? get _discount =>
+      _discountCtrl.text.trim().isEmpty ? 0 : _amount(_discountCtrl.text);
 
-  bool get _discountTooBig => _discount > _order.subtotal;
+  double? get _cashReceived => _amount(_cashCtrl.text);
 
-  double get _cashReceived => double.tryParse(_cashCtrl.text.replaceAll(',', '').trim()) ?? 0;
+  BillBreakdown? get _bill {
+    final method = _method;
+    final settings = _settings;
+    if (method == null || settings == null) return null;
+    return BillCalculator.calculate(
+      subtotal: _order.subtotal,
+      discount: _discount ?? 0,
+      method: method,
+      settings: settings,
+      isDineIn: _order.isDineIn,
+    );
+  }
 
   @override
   void initState() {
@@ -64,284 +77,335 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final settings = await repo.getSettings();
-    final methods = (await repo.getPaymentMethods()).where((m) => m.isActive).toList();
-    if (!mounted) return;
+    final repository = context.read<PosRepository>();
     setState(() {
-      _settings = settings;
-      _methods = methods;
+      _loading = true;
+      _loadFailed = false;
     });
-    _onMethodChanged(0);
+    try {
+      final (settings, methods) = await (
+        repository.getSettings(),
+        repository.getPaymentMethods(),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        _settings = settings;
+        _methods = methods.where((method) => method.isActive).toList();
+        _methodIndex = 0;
+        _loading = false;
+        _suggestCash();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
+    }
   }
 
-  void _onMethodChanged(int i) {
+  void _suggestCash() {
+    if (!_isCash || _cashEdited) return;
+    final total = _bill?.total ?? 0;
+    _cashCtrl.text = ((total / 500).ceil() * 500).toStringAsFixed(0);
+  }
+
+  void _onMethodChanged(int index) {
+    if (_paying || index == _methodIndex) return;
     setState(() {
-      _methodIndex = i;
-      _error = null;
-      final total = _bill?.total ?? 0;
-      _cashCtrl.text = ((total / 500).ceil() * 500).toStringAsFixed(0);
-      _refCtrl.text = 'TXN-${_order.id}-${_method?.name.substring(0, 1).toUpperCase() ?? ''}';
+      _methodIndex = index;
+      _refCtrl.clear();
+      if (!_needsStatusCheck) _error = null;
+      _suggestCash();
     });
   }
 
-  void _applyDiscountPercent(double percent) {
-    final discountVal = (_order.subtotal * (percent / 100)).roundToDouble();
+  void _applyDiscount(String? preset, double amount) {
+    if (_paying) return;
     setState(() {
-      _preset = percent == 0 ? null : '${percent.toStringAsFixed(0)}%';
-      _discountCtrl.text = percent == 0 ? '' : discountVal.toStringAsFixed(0);
-      _onMethodChanged(_methodIndex);
-    });
-  }
-
-  void _applyFlatDiscount(double amount) {
-    setState(() {
-      _preset = 'Rs ${amount.toStringAsFixed(0)}';
-      _discountCtrl.text = amount.toStringAsFixed(0);
-      _onMethodChanged(_methodIndex);
+      _preset = preset;
+      _discountCtrl.text = preset == null ? '' : amount.toStringAsFixed(0);
+      _suggestCash();
     });
   }
 
   bool get _canPay {
     final bill = _bill;
-    if (bill == null || _discount < 0 || _discountTooBig) return false;
-    return _isCash ? _cashReceived >= bill.total : _refCtrl.text.trim().isNotEmpty;
+    final discount = _discount;
+    if (bill == null || discount == null || discount > _order.subtotal ||
+        _orderUnavailable || !_order.isActive || _needsStatusCheck) {
+      return false;
+    }
+    final cash = _cashReceived;
+    return _isCash ? cash != null && cash >= bill.total : _refCtrl.text.trim().isNotEmpty;
   }
 
   Future<void> _pay() async {
+    if (_paying || !_canPay) return;
+    final repository = context.read<PosRepository>();
+    FocusScope.of(context).unfocus();
     setState(() {
       _paying = true;
       _error = null;
     });
     try {
-      final paid = await context.read<PosRepository>().payOrder(
+      final paid = await repository.payOrder(
         orderId: _order.id,
         method: _method!,
-        discount: _discount,
-        amountReceived: _isCash ? _cashReceived : _bill!.total,
+        discount: _discount!,
+        amountReceived: _isCash ? _cashReceived! : _bill!.total,
         reference: _isCash ? '' : _refCtrl.text.trim(),
       );
+      if (mounted) _openReceipt(paid);
+    } catch (_) {
+      if (mounted) await _checkStatus(repository);
+    }
+  }
+
+  Future<void> _checkStatus(PosRepository repository) async {
+    try {
+      final orders = await repository.getOrders();
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-        builder: (_) => PaymentCompleteScreen(order: paid, settings: _settings!),
-      ));
-    } catch (e) {
+      final current = orders.where((order) => order.id == _order.id).firstOrNull;
+      if (current?.isPaid == true) {
+        _openReceipt(current!);
+      } else {
+        setState(() {
+          _paying = false;
+          _needsStatusCheck = current == null;
+          _orderUnavailable = current != null && !current.isActive;
+          _error = current == null
+              ? 'Could not find this order. Check its status before recording payment.'
+              : _orderUnavailable
+                  ? 'This order is closed.'
+                  : 'Payment was not confirmed. Check the payment before trying again.';
+        });
+      }
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _paying = false;
-        _error = e.toString().replaceFirst('Exception: ', '');
+        _needsStatusCheck = true;
+        _error = 'Could not verify payment status. Check the order before trying again.';
       });
     }
   }
 
-  String _pct(double v) => v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+  void _openReceipt(PlacedOrder order) {
+    Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+      builder: (_) => PaymentCompleteScreen(order: order, settings: _settings!),
+    ));
+  }
+
+  String _pct(double value) => value == value.roundToDouble()
+      ? value.toStringAsFixed(0)
+      : value.toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {
     final bill = _bill;
-    const greenText = TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.green);
+    final method = _method;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final cash = _cashReceived;
+    final discount = _discount;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            ScreenHeader(
-              title: 'Collect payment',
-              subtitle: 'Order #${_order.id} · ${_order.label}',
-            ),
-            Expanded(
-              child: bill == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: AppColors.successBg,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.payments_outlined, color: AppColors.green),
-                        const SizedBox(height: 10),
-                        Text(
-                          rs(bill.total),
-                          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${_order.itemCount} items · ${_order.statusLabel}',
-                          style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                        ),
+    return PopScope(
+      canPop: !_paying,
+      child: Scaffold(
+        bottomNavigationBar: keyboardOpen || bill == null || method == null
+            ? null
+            : SafeArea(
+                top: false,
+                minimum: const EdgeInsets.all(AppDimensions.screenPadding),
+                child: PrimaryButton(
+                  label: _needsStatusCheck
+                      ? 'Check order status'
+                      : _isCash
+                          ? 'Confirm cash payment'
+                          : 'Record ${method.name} payment',
+                  loading: _paying,
+                  onPressed: _needsStatusCheck
+                      ? () {
+                          if (_paying) return;
+                          final repository = context.read<PosRepository>();
+                          setState(() => _paying = true);
+                          _checkStatus(repository);
+                        }
+                      : _canPay ? _pay : null,
+                ),
+              ),
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              ScreenHeader(
+                title: 'Order #${_order.id}',
+                subtitle: '${_order.label} · Bill summary',
+                trailing: _paying ? const SizedBox.shrink() : null,
+              ),
+              Expanded(
+                child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                  children: [
+                    if (_loading)
+                      const Center(child: CircularProgressIndicator(
+                        semanticsLabel: 'Loading payment settings',
+                      ))
+                    else if (_loadFailed) ...[
+                      const NoteBanner(
+                        text: 'Could not load payment settings.',
+                        type: NoteType.error,
+                      ),
+                      TextButton(onPressed: _load, child: const Text('Try again')),
+                    ] else if (bill == null || method == null)
+                      const NoteBanner(
+                        text: 'No active payment methods are configured.',
+                        type: NoteType.warning,
+                      )
+                    else ...[
+                      if (_error case final message?) ...[
+                        NoteBanner(text: message, type: NoteType.error),
+                        const SizedBox(height: 12),
+                      ] else if (!_order.isActive) ...[
+                        const NoteBanner(text: 'This order is already closed.', type: NoteType.warning),
+                        const SizedBox(height: 12),
                       ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  AmountRow('Subtotal', rs(bill.subtotal)),
-                  if (bill.discount > 0) AmountRow('Discount', '- ${rs(bill.discount)}'),
-                  if (bill.serviceCharge > 0)
-                    AmountRow(
-                      'Service charge · ${_pct(_settings!.serviceChargePercent)}%',
-                      rs(bill.serviceCharge),
-                    ),
-                  AmountRow('Tax · ${_pct(bill.taxPercent)}% (${_method!.name})', rs(bill.tax)),
-                  const Divider(color: AppColors.divider, height: 20),
-                  AmountRow('Total', rs(bill.total), bold: true),
-                  const SizedBox(height: 12),
-                  LabeledField(
-                    label: 'Discount (Rs)',
-                    controller: _discountCtrl,
-                    hint: '0',
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() => _preset = null),
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _DiscountChip(
-                          label: 'No Discount',
-                          selected: _preset == null && _discount == 0,
-                          onTap: () => _applyDiscountPercent(0),
+                      InfoCard(
+                        color: scheme.primaryContainer,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Amount due', style: TextStyle(color: scheme.onPrimaryContainer)),
+                            Text(
+                              rs(bill.total),
+                              style: theme.textTheme.headlineSmall?.copyWith(
+                                color: scheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        _DiscountChip(
-                          label: '5% OFF',
-                          selected: _preset == '5%',
-                          onTap: () => _applyDiscountPercent(5),
+                      ),
+                      const SizedBox(height: 12),
+                      InfoCard(
+                        child: Column(
+                          children: [
+                            AmountRow('Subtotal', rs(bill.subtotal)),
+                            if (bill.discount > 0) AmountRow('Discount', '- ${rs(bill.discount)}'),
+                            if (bill.serviceCharge > 0)
+                              AmountRow('Service charge', rs(bill.serviceCharge)),
+                            AmountRow(
+                              'Tax · ${_pct(bill.taxPercent)}% (${method.name})',
+                              rs(bill.tax),
+                            ),
+                            const Divider(),
+                            AmountRow('Total', rs(bill.total), bold: true),
+                          ],
                         ),
-                        const SizedBox(width: 6),
-                        _DiscountChip(
-                          label: '10% OFF',
-                          selected: _preset == '10%',
-                          onTap: () => _applyDiscountPercent(10),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _discountCtrl,
+                        readOnly: _paying,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Discount (Rs)',
+                          hintText: '0',
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
                         ),
-                        const SizedBox(width: 6),
-                        _DiscountChip(
-                          label: '15% OFF',
-                          selected: _preset == '15%',
-                          onTap: () => _applyDiscountPercent(15),
-                        ),
-                        const SizedBox(width: 6),
-                        _DiscountChip(
-                          label: 'Rs 100 OFF',
-                          selected: _preset == 'Rs 100',
-                          onTap: () => _applyFlatDiscount(100),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (_discountTooBig) ...[
-                    const SizedBox(height: 8),
-                    const NoteBanner(
-                      text: 'Discount subtotal se zyada nahi ho sakta',
-                      type: NoteType.error,
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Payment method',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 10),
-                  PillTabs(
-                    options: [for (final m in _methods) m.name],
-                    selectedIndex: _methodIndex,
-                    onChanged: _onMethodChanged,
-                  ),
-                  const SizedBox(height: 12),
-                  if (_isCash) ...[
-                    LabeledField(
-                      key: ValueKey('cash-$_methodIndex'),
-                      label: 'Cash received',
-                      controller: _cashCtrl,
-                      keyboardType: TextInputType.number,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        const Text('Change to return', style: greenText),
-                        const Spacer(),
-                        Text(
-                          _cashReceived >= bill.total
-                              ? rs(_cashReceived - bill.total)
-                              : 'Kam hai: ${rs(bill.total - _cashReceived)}',
-                          style: greenText.copyWith(
-                            color: _cashReceived >= bill.total
-                                ? AppColors.green
-                                : Theme.of(context).colorScheme.error,
+                        onChanged: (_) => setState(() => _preset = null),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          Pill(
+                            label: 'No discount',
+                            selected: _preset == null && discount == 0,
+                            onTap: _paying ? null : () => _applyDiscount(null, 0),
                           ),
+                          for (final percent in [5, 10, 15])
+                            Pill(
+                              label: '$percent% off',
+                              selected: _preset == '$percent%',
+                              onTap: _paying ? null : () => _applyDiscount(
+                                '$percent%', (_order.subtotal * percent / 100).roundToDouble(),
+                              ),
+                            ),
+                          Pill(
+                            label: 'Rs 100 off',
+                            selected: _preset == 'Rs 100',
+                            onTap: _paying ? null : () => _applyDiscount('Rs 100', 100),
+                          ),
+                        ],
+                      ),
+                      if (discount == null || discount > _order.subtotal) ...[
+                        const SizedBox(height: 8),
+                        NoteBanner(
+                          text: discount == null
+                              ? 'Enter a valid discount.'
+                              : 'Discount subtotal se zyada nahi ho sakta',
+                          type: NoteType.error,
                         ),
                       ],
-                    ),
-                  ] else ...[
-                    LabeledField(
-                      key: ValueKey('ref-$_methodIndex'),
-                      label: '${_method!.name} reference',
-                      controller: _refCtrl,
-                      onChanged: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        const Text('Payment status', style: greenText),
-                        const Spacer(),
-                        Text(
-                          _refCtrl.text.trim().isEmpty ? 'Pending' : 'Verified',
-                          style: greenText,
+                      const SizedBox(height: 16),
+                      Text('Payment method', style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final (index, method) in _methods.indexed)
+                            Pill(
+                              label: method.name,
+                              selected: index == _methodIndex,
+                              onTap: _paying ? null : () => _onMethodChanged(index),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (_isCash) ...[
+                        TextFormField(
+                          key: const ValueKey('cash-received'),
+                          controller: _cashCtrl,
+                          readOnly: _paying,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: const InputDecoration(labelText: 'Cash received'),
+                          onChanged: (_) => setState(() => _cashEdited = true),
                         ),
-                      ],
-                    ),
+                        const SizedBox(height: 8),
+                        if (cash == null)
+                          const NoteBanner(text: 'Enter the cash received.', type: NoteType.warning)
+                        else if (cash < bill.total)
+                          NoteBanner(
+                            text: 'Cash still due: ${rs(bill.total - cash)}',
+                            type: NoteType.warning,
+                          )
+                        else
+                          InfoCard(child: AmountRow('Change to return', rs(cash - bill.total))),
+                      ] else
+                        TextFormField(
+                          key: ValueKey(method.id),
+                          controller: _refCtrl,
+                          readOnly: _paying,
+                          decoration: InputDecoration(
+                            labelText: '${method.name} reference',
+                            helperText: 'Enter the reference from the payment terminal or receipt.',
+                            helperMaxLines: 3,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                        ),
+                    ],
                   ],
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    NoteBanner(text: _error!, type: NoteType.error),
-                  ],
-                  const SizedBox(height: 16),
-                ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: PrimaryButton(
-                label: _isCash ? 'Confirm cash payment' : 'Record ${_method?.name ?? ''} payment',
-                loading: _paying,
-                onPressed: _canPay ? _pay : null,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _DiscountChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _DiscountChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return ChoiceChip(
-      label: Text(label, style: const TextStyle(fontSize: 11)),
-      selected: selected,
-      onSelected: (_) => onTap(),
-      selectedColor: cs.primary.withAlpha(35),
-      labelStyle: TextStyle(
-        color: selected ? cs.primary : AppColors.textSecondary,
-        fontWeight: selected ? FontWeight.bold : FontWeight.normal,
       ),
     );
   }

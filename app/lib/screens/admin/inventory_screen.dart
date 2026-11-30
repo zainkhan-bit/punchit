@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
@@ -26,19 +27,24 @@ class _InventoryScreenState extends State<InventoryScreen> {
     {'name': 'Poultry Farms Ltd', 'contact': 'Usman Ali', 'phone': '+92 321 9876543'},
   ];
 
-  void _adjustStock(Map<String, dynamic> item) {
-    showDialog(
+  Future<void> _adjustStock(Map<String, dynamic> item) async {
+    String quantity = '';
+    String type = 'wastage';
+    final formKey = GlobalKey<FormState>();
+    final qty = await showDialog<double>(
       context: context,
       builder: (ctx) {
-        final ctrl = TextEditingController();
-        String type = 'wastage';
         return AlertDialog(
           title: Text('Adjust Stock · ${item['name']}'),
-          content: Column(
+          scrollable: true,
+          content: Form(
+            key: formKey,
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
                 initialValue: type,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Adjustment Type'),
                 items: const [
                   DropdownMenuItem(value: 'wastage', child: Text('Wastage / Spoilage')),
@@ -49,28 +55,26 @@ class _InventoryScreenState extends State<InventoryScreen> {
               ),
               const SizedBox(height: 12),
               TextFormField(
-                controller: ctrl,
-                keyboardType: TextInputType.number,
+                onChanged: (value) => quantity = value,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                validator: (value) {
+                  final number = double.tryParse(value?.trim() ?? '');
+                  return number == null || !number.isFinite || number <= 0
+                      ? 'Enter a positive quantity'
+                      : null;
+                },
                 decoration: InputDecoration(labelText: 'Quantity (${item['unit']})'),
               ),
             ],
+          ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () {
-                final qty = double.tryParse(ctrl.text) ?? 0;
-                if (qty > 0) {
-                  setState(() {
-                    if (type == 'received') {
-                      item['stock'] += qty;
-                    } else {
-                      item['stock'] = (item['stock'] - qty).clamp(0, 99999);
-                    }
-                    _banner = '${item['name']} stock updated by $qty ${item['unit']}.';
-                  });
+                if (formKey.currentState!.validate()) {
+                  Navigator.pop(ctx, double.parse(quantity.trim()));
                 }
-                Navigator.pop(ctx);
               },
               child: const Text('Save'),
             ),
@@ -78,10 +82,39 @@ class _InventoryScreenState extends State<InventoryScreen> {
         );
       },
     );
+    if (!mounted || qty == null) return;
+    setState(() {
+      final stock = item['stock'] as num;
+      item['stock'] = type == 'received' ? stock + qty : (stock - qty).clamp(0, 99999);
+      _banner = "Sample stock updated for ${item['name']}.";
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    const demo = kDebugMode && bool.fromEnvironment('PUNCHIT_DEMO_MODE');
+    if (!demo) {
+      return const Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              ScreenHeader(title: 'Inventory & Procurement'),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(AppDimensions.screenPadding),
+                    child: Text(
+                      'Live inventory is unavailable for this restaurant.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final lowStockCount = _items.where((i) => i['stock'] <= i['reorder']).length;
 
     return Scaffold(
@@ -90,7 +123,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
           children: [
             const ScreenHeader(
               title: 'Inventory & Procurement',
-              subtitle: 'Stock tracking, wastage & suppliers',
+              subtitle: 'Sample data · Changes reset when you leave',
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -102,7 +135,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   ],
                   if (lowStockCount > 0) ...[
                     NoteBanner(
-                      text: 'WARNING: $lowStockCount items low in stock below reorder level!',
+                      text: '$lowStockCount sample items at or below reorder level.',
                       type: NoteType.warning,
                     ),
                     const SizedBox(height: 10),
@@ -133,10 +166,11 @@ class _InventoryScreenState extends State<InventoryScreen> {
                             style: TextStyle(
                               color: item['stock'] <= item['reorder']
                                   ? Theme.of(context).colorScheme.error
-                                  : AppColors.textSecondary,
+                                  : Theme.of(context).colorScheme.onSurfaceVariant,
                             ),
                           ),
                           trailing: IconButton(
+                            tooltip: "Adjust stock for ${item['name']}",
                             icon: const Icon(Icons.edit_note),
                             onPressed: () => _adjustStock(item),
                           ),

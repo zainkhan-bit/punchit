@@ -3,42 +3,52 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  // Fusion Mint & Forest Green SaaS Palette
-  static const forestGreen = Color(0xFF0F382C);
-  static const darkForestGreen = Color(0xFF09251D);
-  static const mintGreen = Color(0xFF00E676);
-  static const mintAccent = Color(0xFF00C853);
-  static const mintLight = Color(0xFFE0F7FA);
+  // PunchIt Emerald Fusion V3 SaaS Palette
+  static const emeraldPrimary = Color(0xFF047857); // Light primary
+  static const emeraldDarkPrimary = Color(0xFF34D399); // Dark primary
+  static const mintGreen = Color(0xFF34D399); // Backward compatibility alias
+  static const forestGreen = Color(0xFF047857); // Backward compatibility alias
+  static const mintAccent = Color(0xFF34D399);
 
-  static const background = Color(0xFFF4F7F5);
-  static const darkBackground = Color(0xFF0D1411);
-  static const card = Colors.white;
-  static const darkCard = Color(0xFF16221D);
+  static const background = Color(0xFFF5F7F6); // Light background (#F5F7F6)
+  static const darkBackground = Color(0xFF101816); // Dark background (#101816)
+  static const card = Colors.white; // Light surface (#FFFFFF)
+  static const darkCard = Color(0xFF1B2521); // Dark surface (#1B2521)
 
-  static const primary = forestGreen;
-  static const secondary = mintGreen;
-  static const darkGreen = forestGreen;
-  static const green = Color(0xFF2A7152);
+  static const primary = emeraldPrimary;
+  static const secondary = emeraldDarkPrimary;
+  static const darkGreen = emeraldPrimary;
+  static const green = Color(0xFF059669);
 
-  static const successBg = Color(0xFFE8F8EE);
+  static const successBg = Color(0xFFD1FAE5);
   static const peach = Color(0xFFFFF0E5);
-  static const warningBg = Color(0xFFFFF6DC);
-  static const warningText = Color(0xFF8A6A1F);
-  static const textPrimary = Color(0xFF1C2822);
-  static const darkTextPrimary = Color(0xFFE2EBE6);
-  static const textSecondary = Color(0xFF6B7C73);
-  static const darkTextSecondary = Color(0xFF90A499);
-  static const divider = Color(0xFFE0E7E3);
-  static const darkDivider = Color(0xFF23332B);
+  static const warningBg = Color(0xFFFEF3C7);
+  static const warningText = Color(0xFFB45309);
 
-  static const primaryLight = Color(0xFF195543);
-  static const darkGreenLight = Color(0xFF1C4739);
-  static const darkGreenDeep = Color(0xFF09251D);
-  static const skeleton = Color(0xFFE2EAE5);
+  static const textPrimary = Color(0xFF111827); // Light text (#111827)
+  static const darkTextPrimary = Color(0xFFF8FAFC); // Dark text (#F8FAFC)
+  static const textSecondary = Color(0xFF64748B); // Secondary text light (#64748B)
+  static const darkTextSecondary = Color(0xFFA3B3AB); // Secondary text dark (#A3B3AB)
 
-  static const free = Color(0xFF00C853);
-  static const occupied = Color(0xFFD32F2F);
-  static const billed = Color(0xFFF57C00);
+  static const divider = Color(0xFFE2E8F0); // Borders light (#E2E8F0)
+  static const darkDivider = Color(0xFF2E3C35); // Borders dark (#2E3C35)
+
+  static const primaryLight = Color(0xFF059669);
+  static const darkGreenLight = Color(0xFF065F46);
+  static const darkGreenDeep = Color(0xFF022C22);
+  static const skeleton = Color(0xFFE2E8F0);
+
+  static const free = Color(0xFF10B981);
+  static const occupied = Color(0xFFEF4444);
+  static const billed = Color(0xFFF59E0B);
+
+  // Foreground and container pairs for operational status labels.
+  static const lightSuccess = (foreground: Color(0xFF065F46), background: successBg);
+  static const darkSuccess = (foreground: Color(0xFF6EE7B7), background: Color(0xFF064E3B));
+  static const lightWarning = (foreground: Color(0xFF92400E), background: warningBg);
+  static const darkWarning = (foreground: Color(0xFFFCD34D), background: Color(0xFF451A03));
+  static const lightError = (foreground: Color(0xFF991B1B), background: Color(0xFFFEE2E2));
+  static const darkError = (foreground: Color(0xFFFECACA), background: Color(0xFF450A0A));
 }
 
 class AppGradients {
@@ -47,7 +57,7 @@ class AppGradients {
   static const primary = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [AppColors.primaryLight, AppColors.forestGreen],
+    colors: [AppColors.primaryLight, AppColors.emeraldPrimary],
   );
 
   static const hero = LinearGradient(
@@ -55,7 +65,7 @@ class AppGradients {
     end: Alignment.bottomRight,
     colors: [
       AppColors.darkGreenLight,
-      AppColors.forestGreen,
+      AppColors.emeraldPrimary,
       AppColors.darkGreenDeep,
     ],
   );
@@ -63,13 +73,13 @@ class AppGradients {
   static const mintHero = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF00E676), Color(0xFF00B0FF)],
+    colors: [Color(0xFF34D399), Color(0xFF047857)],
   );
 
   static const badge = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF00E676), Color(0xFF00C853)],
+    colors: [Color(0xFF34D399), Color(0xFF059669)],
   );
 }
 
@@ -77,140 +87,138 @@ class AppShadows {
   AppShadows._();
 
   static const card = [
-    BoxShadow(color: Color(0x0F0F382C), blurRadius: 18, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x0F047857), blurRadius: 16, offset: Offset(0, 6)),
     BoxShadow(color: Color(0x08000000), blurRadius: 3, offset: Offset(0, 1)),
   ];
 
   static const soft = [
-    BoxShadow(color: Color(0x0A0F382C), blurRadius: 10, offset: Offset(0, 4)),
+    BoxShadow(color: Color(0x0A047857), blurRadius: 10, offset: Offset(0, 4)),
   ];
 
   static const button = [
-    BoxShadow(color: Color(0x400F382C), blurRadius: 16, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x33047857), blurRadius: 14, offset: Offset(0, 6)),
   ];
 
   static const hero = [
-    BoxShadow(color: Color(0x3B0F382C), blurRadius: 26, offset: Offset(0, 14)),
+    BoxShadow(color: Color(0x3B047857), blurRadius: 24, offset: Offset(0, 12)),
   ];
 
   static const nav = [
-    BoxShadow(color: Color(0x14000000), blurRadius: 18, offset: Offset(0, -4)),
+    BoxShadow(color: Color(0x14000000), blurRadius: 16, offset: Offset(0, -4)),
   ];
 }
 
+class AppDimensions {
+  AppDimensions._();
+
+  static const screenPadding = 16.0;
+  static const cardRadius = 12.0;
+  static const buttonRadius = 10.0;
+  static const minTouchTarget = 48.0;
+}
+
 class AppTheme {
-  static ThemeData get light {
+  static ThemeData get light => _build(Brightness.light);
+  static ThemeData get dark => _build(Brightness.dark);
+
+  static ThemeData _build(Brightness brightness) {
+    final isDark = brightness == Brightness.dark;
+    final background = isDark ? AppColors.darkBackground : AppColors.background;
+    final primary = isDark ? AppColors.emeraldDarkPrimary : AppColors.emeraldPrimary;
+    final scheme = ColorScheme.fromSeed(
+      seedColor: primary,
+      brightness: brightness,
+      primary: primary,
+      onPrimary: isDark ? AppColors.darkBackground : Colors.white,
+      secondary: isDark ? AppColors.emeraldPrimary : AppColors.emeraldDarkPrimary,
+      onSecondary: isDark ? Colors.white : AppColors.textPrimary,
+      surface: isDark ? AppColors.darkCard : AppColors.card,
+      onSurface: isDark ? AppColors.darkTextPrimary : AppColors.textPrimary,
+      onSurfaceVariant:
+          isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
+      outlineVariant: isDark ? AppColors.darkDivider : AppColors.divider,
+    );
+    const cardCorners = BorderRadius.all(Radius.circular(AppDimensions.cardRadius));
+    const buttonCorners = BorderRadius.all(Radius.circular(AppDimensions.buttonRadius));
+    const buttonShape = RoundedRectangleBorder(borderRadius: buttonCorners);
+    const buttonMinimum = Size(64, AppDimensions.minTouchTarget);
+
+    OutlineInputBorder fieldBorder(Color color, {double width = 1}) {
+      return OutlineInputBorder(
+        borderRadius: cardCorners,
+        borderSide: BorderSide(color: color, width: width),
+      );
+    }
+
     final base = ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: AppColors.background,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.forestGreen,
-        primary: AppColors.forestGreen,
-        secondary: AppColors.mintGreen,
-        surface: AppColors.background,
-      ),
-      appBarTheme: const AppBarTheme(
+      brightness: brightness,
+      scaffoldBackgroundColor: background,
+      fontFamily: 'Inter',
+      colorScheme: scheme,
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      appBarTheme: AppBarTheme(
         centerTitle: false,
-        backgroundColor: AppColors.background,
+        backgroundColor: background,
+        foregroundColor: scheme.onSurface,
         surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
-        color: AppColors.card,
+        color: scheme.surface,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: const RoundedRectangleBorder(borderRadius: cardCorners),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.forestGreen,
-          foregroundColor: Colors.white,
-          minimumSize: const Size(64, 52),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          minimumSize: buttonMinimum,
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          shape: buttonShape,
         ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(minimumSize: buttonMinimum, shape: buttonShape),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(minimumSize: buttonMinimum, shape: buttonShape),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(minimumSize: buttonMinimum, shape: buttonShape),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.card,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.divider)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.forestGreen, width: 2)),
+        fillColor: scheme.surface,
+        hintStyle: TextStyle(color: scheme.onSurfaceVariant),
+        border: fieldBorder(scheme.outlineVariant),
+        enabledBorder: fieldBorder(scheme.outlineVariant),
+        focusedBorder: fieldBorder(scheme.primary, width: 2),
+        errorBorder: fieldBorder(scheme.error),
+        focusedErrorBorder: fieldBorder(scheme.error, width: 2),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.forestGreen,
-        contentTextStyle: const TextStyle(color: Colors.white),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: scheme.primary,
+        contentTextStyle: TextStyle(color: scheme.onPrimary),
+        shape: buttonShape,
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      ),
-      switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? Colors.white : null,
-        ),
-        trackColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected) ? AppColors.mintAccent : null,
+        backgroundColor: scheme.surface,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
         ),
       ),
-      floatingActionButtonTheme: const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.forestGreen,
-        foregroundColor: Colors.white,
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
       ),
-      progressIndicatorTheme: const ProgressIndicatorThemeData(color: AppColors.forestGreen),
-      dividerTheme: const DividerThemeData(color: AppColors.divider, thickness: 1),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
     );
     return base.copyWith(
       textTheme: base.textTheme.apply(
-        bodyColor: AppColors.textPrimary,
-        displayColor: AppColors.textPrimary,
-      ),
-    );
-  }
-
-  static ThemeData get dark {
-    final base = ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: AppColors.darkBackground,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: AppColors.mintGreen,
-        brightness: Brightness.dark,
-        primary: AppColors.mintGreen,
-        secondary: AppColors.forestGreen,
-        surface: AppColors.darkBackground,
-      ),
-      appBarTheme: const AppBarTheme(
-        centerTitle: false,
-        backgroundColor: AppColors.darkBackground,
-        surfaceTintColor: Colors.transparent,
-      ),
-      cardTheme: CardThemeData(
-        color: AppColors.darkCard,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.mintGreen,
-          foregroundColor: Colors.black,
-          minimumSize: const Size(64, 52),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.darkCard,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.darkDivider)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.mintGreen, width: 2)),
-      ),
-      dividerTheme: const DividerThemeData(color: AppColors.darkDivider, thickness: 1),
-    );
-    return base.copyWith(
-      textTheme: base.textTheme.apply(
-        bodyColor: AppColors.darkTextPrimary,
-        displayColor: AppColors.darkTextPrimary,
+        bodyColor: scheme.onSurface,
+        displayColor: scheme.onSurface,
       ),
     );
   }

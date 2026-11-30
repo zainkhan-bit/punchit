@@ -5,6 +5,7 @@ import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 class FloorScreen extends StatefulWidget {
   const FloorScreen({super.key});
@@ -17,6 +18,8 @@ class _FloorScreenState extends State<FloorScreen> {
   List<Hall> _halls = [];
   Map<int, List<DiningTable>> _tables = {};
   bool _loading = true;
+  bool _loadFailed = false;
+  int _loadRevision = 0;
 
   @override
   void initState() {
@@ -25,18 +28,28 @@ class _FloorScreenState extends State<FloorScreen> {
   }
 
   Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    final halls = await repo.getHalls();
-    final map = <int, List<DiningTable>>{};
-    for (final h in halls) {
-      map[h.id] = await repo.getTables(h.id);
+    final revision = ++_loadRevision;
+    try {
+      final repo = context.read<PosRepository>();
+      final halls = await repo.getHalls();
+      final tables = <int, List<DiningTable>>{};
+      for (final hall in halls) {
+        tables[hall.id] = await repo.getTables(hall.id);
+      }
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _halls = halls;
+        _tables = tables;
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _loading = false;
+        _loadFailed = true;
+      });
     }
-    if (!mounted) return;
-    setState(() {
-      _halls = halls;
-      _tables = map;
-      _loading = false;
-    });
   }
 
   Future<void> _run(Future<void> Function() action, String success) async {
@@ -55,7 +68,7 @@ class _FloorScreenState extends State<FloorScreen> {
       context: context,
       builder: (_) => _NameDialog(
         title: existing == null ? 'New Hall' : 'Edit Hall',
-        label: 'Hall naam',
+        label: 'Hall name',
         hint: 'e.g. Rooftop, Family Hall',
         initial: existing?.name ?? '',
       ),
@@ -63,14 +76,14 @@ class _FloorScreenState extends State<FloorScreen> {
     if (name == null || !mounted) return;
     final repo = context.read<PosRepository>();
     await _run(() => repo.saveHall(Hall(id: existing?.id ?? 0, name: name)),
-        'Hall save ho gaya');
+        'Hall saved');
   }
 
   Future<void> _deleteHall(Hall h) async {
     if (!await confirmDelete(context, '"${h.name}"')) return;
     if (!mounted) return;
     final repo = context.read<PosRepository>();
-    await _run(() => repo.deleteHall(h.id), '${h.name} delete ho gaya');
+    await _run(() => repo.deleteHall(h.id), '${h.name} deleted');
   }
 
   Future<void> _tableForm(Hall hall, [DiningTable? existing]) async {
@@ -86,7 +99,7 @@ class _FloorScreenState extends State<FloorScreen> {
         suggestedNumber: nextNo,
       ),
     );
-    if (saved == true) _load();
+    if (mounted && saved == true) _load();
   }
 
   Future<void> _tableActions(Hall hall, DiningTable t) async {
@@ -121,7 +134,7 @@ class _FloorScreenState extends State<FloorScreen> {
       if (!await confirmDelete(context, 'Table ${t.tableNumber}')) return;
       if (!mounted) return;
       final repo = context.read<PosRepository>();
-      await _run(() => repo.deleteTable(t.id), 'Table delete ho gayi');
+      await _run(() => repo.deleteTable(t.id), 'Table deleted');
     }
   }
 
@@ -137,22 +150,26 @@ class _FloorScreenState extends State<FloorScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Halls & Tables')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _hallForm(),
+        onPressed: _loading || _loadFailed ? null : () => _hallForm(),
         icon: const Icon(Icons.add),
         label: const Text('Hall'),
       ),
-      body: _loading
+      body: _loadFailed
+          ? Center(
+              child: FilledButton(onPressed: _load, child: const Text('Retry loading floor')),
+            )
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : _halls.isEmpty
               ? const EmptyHint(
-                  icon: Icons.table_restaurant, text: 'Pehle hall banao')
+                  icon: Icons.table_restaurant, text: 'Add a hall to organize your tables')
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+                  padding: const EdgeInsets.fromLTRB(AppDimensions.screenPadding, 12, AppDimensions.screenPadding, 88),
                   children: [
                     for (final h in _halls)
-                      Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: InfoCard(
                           padding: const EdgeInsets.fromLTRB(16, 4, 4, 16),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -184,12 +201,14 @@ class _FloorScreenState extends State<FloorScreen> {
                                         radius: 6,
                                       ),
                                       label: Text(
-                                          'T${tb.tableNumber} · ${tb.capacity} seats'),
+                                          'T${tb.tableNumber} · ${tb.capacity} seats · ${tb.status.name}'),
+                                      materialTapTargetSize: MaterialTapTargetSize.padded,
                                       onPressed: () => _tableActions(h, tb),
                                     ),
                                   ActionChip(
                                     avatar: const Icon(Icons.add, size: 18),
-                                    label: const Text('Table'),
+                                    label: const Text('Add table'),
+                                    materialTapTargetSize: MaterialTapTargetSize.padded,
                                     onPressed: () => _tableForm(h),
                                   ),
                                 ],
@@ -303,7 +322,8 @@ class _TableDialogState extends State<_TableDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
       _error = null;
@@ -328,6 +348,7 @@ class _TableDialogState extends State<_TableDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Text(widget.existing == null
           ? 'New Table - ${widget.hall.name}'
           : 'Edit Table - ${widget.hall.name}'),

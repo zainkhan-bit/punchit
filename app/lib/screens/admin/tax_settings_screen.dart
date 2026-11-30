@@ -6,6 +6,7 @@ import '../../core/bill_calculator.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/ui_kit.dart';
 
 class TaxSettingsScreen extends StatefulWidget {
   const TaxSettingsScreen({super.key});
@@ -23,6 +24,8 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
 
   List<PaymentMethod> _methods = [];
   bool _loading = true;
+  bool _loadFailed = false;
+  int _loadRevision = 0;
   bool _saving = false;
   String? _error;
 
@@ -44,20 +47,27 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
       v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
 
   Future<void> _load({bool settingsToo = true}) async {
-    final repo = context.read<PosRepository>();
-    final methods = await repo.getPaymentMethods();
-    final settings = settingsToo ? await repo.getSettings() : null;
-    if (!mounted) return;
-    setState(() {
-      _methods = methods;
-      if (settings != null) {
-        _name.text = settings.restaurantName;
-        _service.text = _pct(settings.serviceChargePercent);
-        _footer.text = settings.receiptFooter;
-        _serviceDineInOnly = settings.serviceChargeDineInOnly;
-      }
-      _loading = false;
-    });
+    final revision = ++_loadRevision;
+    try {
+      final repo = context.read<PosRepository>();
+      final methods = await repo.getPaymentMethods();
+      final settings = settingsToo ? await repo.getSettings() : null;
+      if (!mounted || revision != _loadRevision) return;
+      setState(() {
+        _methods = methods;
+        if (settings != null) {
+          _name.text = settings.restaurantName;
+          _service.text = settings.serviceChargePercent.toString();
+          _footer.text = settings.receiptFooter;
+          _serviceDineInOnly = settings.serviceChargeDineInOnly;
+        }
+        _loading = false;
+        _loadFailed = false;
+      });
+    } catch (_) {
+      if (!mounted || revision != _loadRevision) return;
+      setState(() => _loadFailed = true);
+    }
   }
 
   AppSettings get _draftSettings => AppSettings(
@@ -72,7 +82,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
       context: context,
       builder: (_) => _PaymentMethodDialog(existing: existing),
     );
-    if (saved == true) _load(settingsToo: false);
+    if (mounted && saved == true) _load(settingsToo: false);
   }
 
   Future<void> _deleteMethod(PaymentMethod m) async {
@@ -81,7 +91,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
     try {
       await context.read<PosRepository>().deletePaymentMethod(m.id);
       if (!mounted) return;
-      showMessage(context, '${m.name} delete ho gaya');
+      showMessage(context, '${m.name} deleted');
       _load(settingsToo: false);
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);
@@ -89,7 +99,8 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
   }
 
   Future<void> _saveSettings() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
       _error = null;
@@ -98,7 +109,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
       await context.read<PosRepository>().saveSettings(_draftSettings);
       if (!mounted) return;
       setState(() => _saving = false);
-      showMessage(context, 'Settings save ho gayi');
+      showMessage(context, 'Settings saved');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -115,13 +126,22 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Tax & Settings')),
-      body: _loading
+      body: _loading && _loadFailed
+          ? Center(child: FilledButton(onPressed: _load, child: const Text('Retry loading settings')))
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(AppDimensions.screenPadding),
                 children: [
+                  if (_loadFailed) ...[
+                    const NoteBanner(text: 'Could not refresh payment methods.', type: NoteType.warning),
+                    TextButton(
+                      onPressed: () => _load(settingsToo: false),
+                      child: const Text('Try again'),
+                    ),
+                  ],
                   Row(
                     children: [
                       Expanded(
@@ -135,7 +155,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                     ],
                   ),
                   Text(
-                    'Har method ka apna tax rate. e.g. Cash aur Card pe alag tax.',
+                    'Set a tax rate for each payment method.',
                     style: t.bodySmall,
                   ),
                   const SizedBox(height: 8),
@@ -176,7 +196,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                     controller: _name,
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
-                      labelText: 'Restaurant naam (bill pe print hoga)',
+                      labelText: 'Restaurant name on receipt',
                     ),
                     validator: V.req,
                   ),
@@ -188,15 +208,15 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                     decoration: const InputDecoration(
                       labelText: 'Service charge',
                       suffixText: '%',
-                      helperText: '0 = service charge nahi',
+                      helperText: 'Enter 0 to waive the service charge',
                     ),
                     validator: V.percent,
                     onChanged: (_) => setState(() {}),
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Service charge sirf Dine-in pe'),
-                    subtitle: const Text('Takeaway pe nahi lagega'),
+                    title: const Text('Service charge for dine-in only'),
+                    subtitle: const Text('Takeaway orders are exempt.'),
                     value: _serviceDineInOnly,
                     onChanged: (v) => setState(() => _serviceDineInOnly = v),
                   ),
@@ -205,8 +225,8 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
                     controller: _footer,
                     maxLines: 2,
                     decoration: const InputDecoration(
-                      labelText: 'Bill ke neeche message',
-                      hintText: 'e.g. Thank you! Dobara zaroor aayein.',
+                      labelText: 'Receipt footer',
+                      hintText: 'e.g. Thank you for visiting.',
                     ),
                   ),
                   FormError(_error),
@@ -250,7 +270,7 @@ class _ExampleBill extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Example: Rs 1,000 ka dine-in order', style: t.titleSmall),
+            Text('Example bill for a Rs 1,000 dine-in order', style: t.titleSmall),
             const SizedBox(height: 6),
             for (final m in methods)
               Builder(builder: (_) {
@@ -318,7 +338,8 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_saving || !_formKey.currentState!.validate()) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _saving = true;
       _error = null;
@@ -358,7 +379,7 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
                   controller: _name,
                   textCapitalization: TextCapitalization.words,
                   decoration: const InputDecoration(
-                    labelText: 'Naam',
+                    labelText: 'Payment method name',
                     hintText: 'e.g. Cash, Card, JazzCash',
                   ),
                   validator: V.req,
@@ -377,7 +398,7 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Active'),
-                  subtitle: const Text('Off = bill pe option nahi aayega'),
+                  subtitle: const Text('Inactive methods are hidden at payment.'),
                   value: _active,
                   onChanged: (v) => setState(() => _active = v),
                 ),

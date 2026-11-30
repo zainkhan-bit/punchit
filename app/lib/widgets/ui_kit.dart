@@ -25,47 +25,32 @@ class ScreenHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasDrawer = Scaffold.hasDrawer(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final iconColor = isDark ? AppColors.mintGreen : AppColors.forestGreen;
-    final cardBg = isDark ? AppColors.darkCard : AppColors.card;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.textPrimary;
-    final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
+    final scheme = Theme.of(context).colorScheme;
+    const target = BoxConstraints(
+      minWidth: AppDimensions.minTouchTarget,
+      minHeight: AppDimensions.minTouchTarget,
+    );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: const EdgeInsets.fromLTRB(AppDimensions.screenPadding, 12, AppDimensions.screenPadding, 16),
       child: Row(
         children: [
-          if (showDrawer || (hasDrawer && !showBack)) ...[
+          if (hasDrawer && (showDrawer || !showBack)) ...[
             IconButton(
+              constraints: target,
               tooltip: 'Open menu',
-              icon: Icon(Icons.menu, color: iconColor),
+              icon: Icon(Icons.menu, color: scheme.primary),
               onPressed: () => Scaffold.of(context).openDrawer(),
             ),
             const SizedBox(width: 4),
           ] else if (showBack) ...[
-            PressScale(
-              scale: 0.9,
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  boxShadow: AppShadows.soft,
-                ),
-                child: Material(
-                  color: cardBg,
-                  shape: const CircleBorder(),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onBack ?? () => Navigator.maybePop(context),
-                    child: SizedBox(
-                      width: 40,
-                      height: 40,
-                      child: Icon(Icons.chevron_left, color: textPrimary),
-                    ),
-                  ),
-                ),
-              ),
+            IconButton(
+              constraints: target,
+              tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              icon: Icon(Icons.chevron_left, color: scheme.onSurface),
+              onPressed: onBack ?? () => Navigator.maybePop(context),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 4),
           ],
           Expanded(
             child: Column(
@@ -73,12 +58,12 @@ class ScreenHeader extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: textPrimary),
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: scheme.onSurface),
                 ),
                 if (subtitle != null)
                   Text(
                     subtitle!,
-                    style: TextStyle(fontSize: 12, color: textSecondary),
+                    style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
                   ),
               ],
             ),
@@ -87,8 +72,9 @@ class ScreenHeader extends StatelessWidget {
             trailing!,
           ] else ...[
             IconButton(
+              constraints: target,
               tooltip: 'User profile',
-              icon: Icon(Icons.account_circle_outlined, size: 28, color: iconColor),
+              icon: Icon(Icons.account_circle_outlined, size: 28, color: scheme.primary),
               onPressed: () => showProfileModal(context),
             ),
           ],
@@ -112,62 +98,30 @@ class PrimaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null && !loading;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const radius = BorderRadius.all(Radius.circular(14));
-    final btnBg = isDark ? AppColors.mintGreen : AppColors.forestGreen;
-    final btnFg = isDark ? Colors.black : Colors.white;
+    final scheme = Theme.of(context).colorScheme;
 
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      child: PressScale(
-        enabled: enabled,
-        child: Opacity(
-          opacity: enabled ? 1 : 0.5,
-          child: Container(
-            width: double.infinity,
-            height: 52,
-            decoration: BoxDecoration(
-              color: btnBg,
-              borderRadius: radius,
-              boxShadow: enabled ? AppShadows.button : null,
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: radius,
-                onTap: enabled ? onPressed : null,
-                child: Center(
-                  child: loading
-                      ? SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: btnFg,
-                          ),
-                        )
-                      : Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              style: TextStyle(
-                                color: btnFg,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ),
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
         ),
+        onPressed: loading ? null : onPressed,
+        child: loading
+            ? Semantics(
+                liveRegion: true,
+                label: label,
+                child: SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              )
+            : Text(label, textAlign: TextAlign.center),
       ),
     );
   }
@@ -181,54 +135,20 @@ class SecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = onPressed != null;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const radius = BorderRadius.all(Radius.circular(14));
-    final cardBg = isDark ? AppColors.darkCard : AppColors.card;
-    final textPrimary = isDark ? AppColors.darkTextPrimary : AppColors.textPrimary;
+    final scheme = Theme.of(context).colorScheme;
 
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      child: PressScale(
-        enabled: enabled,
-        child: Opacity(
-          opacity: enabled ? 1 : 0.5,
-          child: Container(
-            width: double.infinity,
-            height: 52,
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: radius,
-              boxShadow: AppShadows.card,
-              border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
-            ),
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: radius,
-                onTap: onPressed,
-                child: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(0, 52),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          foregroundColor: scheme.primary,
+          backgroundColor: scheme.surface,
+          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
+        onPressed: onPressed,
+        child: Text(label, textAlign: TextAlign.center),
       ),
     );
   }
@@ -250,23 +170,26 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final defaultBg = isDark ? AppColors.darkCard : AppColors.card;
-    const radius = BorderRadius.all(Radius.circular(16));
+    final scheme = Theme.of(context).colorScheme;
+    const radius = BorderRadius.all(Radius.circular(AppDimensions.cardRadius));
 
     final card = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: AppShadows.card,
-        border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Material(
-        color: color ?? defaultBg,
+        color: color ?? scheme.surface,
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,
           onTap: onTap,
-          child: Padding(padding: padding, child: child),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: onTap == null ? 0 : AppDimensions.minTouchTarget,
+            ),
+            child: Padding(padding: padding, child: child),
+          ),
         ),
       ),
     );
@@ -295,7 +218,7 @@ class ListRowCard extends StatelessWidget {
 
     return InfoCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
           Expanded(
@@ -477,47 +400,46 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scheme = Theme.of(context).colorScheme;
     const radius = BorderRadius.all(Radius.circular(999));
-    const duration = Duration(milliseconds: 200);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
 
-    final selectedBg = isDark ? AppColors.mintGreen : AppColors.forestGreen;
-    final unselectedBg = isDark ? AppColors.darkCard : AppColors.card;
-    final selectedText = isDark ? Colors.black : Colors.white;
-    final unselectedText = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
-
-    return AnimatedContainer(
-      duration: duration,
-      curve: Curves.easeOut,
-      decoration: BoxDecoration(
-        color: selected ? selectedBg : unselectedBg,
-        borderRadius: radius,
-        border: Border.all(color: selected ? selectedBg : (isDark ? AppColors.darkDivider : AppColors.divider)),
-        boxShadow: selected
-            ? [
-                BoxShadow(color: selectedBg.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4)),
-              ]
-            : AppShadows.soft,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
+    return Semantics(
+      selected: selected,
+      child: AnimatedContainer(
+        duration: duration,
+        curve: Curves.easeOut,
+        decoration: BoxDecoration(
+          color: selected ? scheme.primary : scheme.surface,
           borderRadius: radius,
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            child: Center(
-              widthFactor: 1,
-              child: AnimatedDefaultTextStyle(
-                duration: duration,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: selected ? selectedText : unselectedText,
+          border: Border.all(
+            color: selected ? scheme.primary : scheme.outlineVariant,
+          ),
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(
+                minWidth: AppDimensions.minTouchTarget,
+                minHeight: AppDimensions.minTouchTarget,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Center(
+                widthFactor: 1,
+                child: AnimatedDefaultTextStyle(
+                  duration: duration,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  ),
+                  child: Text(label, textAlign: TextAlign.center),
                 ),
-                child: Text(label),
               ),
             ),
           ),
@@ -572,18 +494,20 @@ class PillScroller extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
-        itemCount: options.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (_, i) => Pill(
-          label: options[i],
-          selected: i == selectedIndex,
-          onTap: () => onChanged(i),
-        ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+      child: Row(
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Pill(
+              label: options[i],
+              selected: i == selectedIndex,
+              onTap: () => onChanged(i),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -599,34 +523,36 @@ class NoteBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final (background, foreground) = switch (type) {
-      NoteType.success => isDark
-          ? (const Color(0xFF133827), AppColors.mintGreen)
-          : (AppColors.successBg, AppColors.green),
-      NoteType.info => isDark
-          ? (const Color(0xFF132A38), const Color(0xFF80D8FF))
-          : (AppColors.peach, AppColors.primary),
-      NoteType.warning => isDark
-          ? (const Color(0xFF382B13), const Color(0xFFFFD54F))
-          : (AppColors.warningBg, AppColors.warningText),
-      NoteType.error => isDark
-          ? (const Color(0xFF381313), const Color(0xFFFF8A80))
-          : (AppColors.peach, Theme.of(context).colorScheme.error),
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = scheme.brightness == Brightness.dark;
+    final colors = switch (type) {
+      NoteType.success => isDark ? AppColors.darkSuccess : AppColors.lightSuccess,
+      NoteType.warning => isDark ? AppColors.darkWarning : AppColors.lightWarning,
+      NoteType.error => isDark ? AppColors.darkError : AppColors.lightError,
+      NoteType.info => (
+          foreground: scheme.onPrimaryContainer,
+          background: scheme.primaryContainer,
+        ),
     };
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: foreground.withValues(alpha: 0.3)),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: foreground),
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.background,
+          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+          border: Border.all(color: colors.foreground.withValues(alpha: 0.3)),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: colors.foreground,
+          ),
+        ),
       ),
     );
   }
@@ -709,53 +635,25 @@ class LabeledField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? AppColors.darkCard : AppColors.card;
-    final labelColor = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.all(Radius.circular(12)),
-        boxShadow: AppShadows.soft,
-        border: Border.all(color: isDark ? AppColors.darkDivider : AppColors.divider),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontSize: 10,
-              letterSpacing: 0.6,
-              color: labelColor,
-            ),
-          ),
-          TextFormField(
-            controller: controller,
-            initialValue: initialValue,
-            keyboardType: keyboardType,
-            textCapitalization: textCapitalization,
-            obscureText: obscureText,
-            maxLength: maxLength,
-            onChanged: onChanged,
-            onFieldSubmitted: onSubmitted,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-            decoration: InputDecoration(
-              hintText: hint,
-              filled: false,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
-              isDense: true,
-              counterText: '',
-              contentPadding: const EdgeInsets.symmetric(vertical: 6),
-              suffixIcon: suffix,
-              suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            ),
-          ),
-        ],
+    return TextFormField(
+      controller: controller,
+      initialValue: initialValue,
+      keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      obscureText: obscureText,
+      maxLength: maxLength,
+      onChanged: onChanged,
+      onFieldSubmitted: onSubmitted,
+      decoration: InputDecoration(
+        labelText: label.toUpperCase(),
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        hintText: hint,
+        counterText: '',
+        suffixIcon: suffix,
+        suffixIconConstraints: const BoxConstraints(
+          minWidth: AppDimensions.minTouchTarget,
+          minHeight: AppDimensions.minTouchTarget,
+        ),
       ),
     );
   }
@@ -827,67 +725,26 @@ class RoleBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const duration = Duration(milliseconds: 220);
+    final scheme = Theme.of(context).colorScheme;
 
-    final bg = isDark ? AppColors.darkCard : AppColors.card;
-    final selectedIndicatorBg = isDark ? AppColors.forestGreen : AppColors.peach;
-    final selectedColor = isDark ? AppColors.mintGreen : AppColors.forestGreen;
-    final unselectedColor = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
-
-    return Container(
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        boxShadow: AppShadows.nav,
-        border: Border(top: BorderSide(color: isDark ? AppColors.darkDivider : AppColors.divider)),
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 68,
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(18),
-                    onTap: () => onTap(i),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        AnimatedContainer(
-                          duration: duration,
-                          curve: Curves.easeOut,
-                          width: i == currentIndex ? 52 : 36,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: i == currentIndex ? selectedIndicatorBg : bg,
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                          child: Icon(
-                            items[i].icon,
-                            size: 22,
-                            color: i == currentIndex ? selectedColor : unselectedColor,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        AnimatedDefaultTextStyle(
-                          duration: duration,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: i == currentIndex ? FontWeight.bold : FontWeight.normal,
-                            color: i == currentIndex ? selectedColor : unselectedColor,
-                          ),
-                          child: Text(items[i].label),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+      child: NavigationBar(
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: scheme.primaryContainer,
+        animationDuration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+        height: 68,
+        selectedIndex: currentIndex,
+        onDestinationSelected: onTap,
+        destinations: [
+          for (final item in items)
+            NavigationDestination(icon: Icon(item.icon), label: item.label),
+        ],
       ),
     );
   }
