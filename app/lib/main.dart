@@ -32,14 +32,17 @@ Future<PosRepository> openRepository({
   if (Firebase.apps.every((app) => app.name != '[DEFAULT]')) {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
+  debugPrint('Firebase init OK');
   // firestore.rules allow only signed-in users; staff login stays on PIN.
   final auth = FirebaseAuth.instance;
   if (auth.currentUser == null) {
     await auth.signInAnonymously().timeout(const Duration(seconds: 10));
   }
+  debugPrint('Anonymous sign-in OK uid=${auth.currentUser?.uid}');
   final repo = FirestorePosRepository(FirebaseFirestore.instance);
   try {
     await repo.start().timeout(const Duration(seconds: 10));
+    debugPrint('Firestore start OK');
     return repo;
   } catch (_) {
     await repo.dispose();
@@ -62,7 +65,16 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
   @override
   void initState() {
     super.initState();
-    _repository = Future.sync(widget.open);
+    _repository = _start();
+  }
+
+  Future<PosRepository> _start() async {
+    try {
+      return await widget.open();
+    } catch (error, stackTrace) {
+      if (kDebugMode) debugPrint('Workspace startup failed: $error\n$stackTrace');
+      rethrow;
+    }
   }
 
   @override
@@ -111,13 +123,20 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
                                   'Check your connection and try again. '
                                   'If this continues, contact your manager.',
                                 ),
+                                if (kDebugMode && snapshot.hasError) ...[
+                                  const SizedBox(height: 12),
+                                  SelectableText(
+                                    '${snapshot.error}',
+                                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                                  ),
+                                ],
                                 const SizedBox(height: 20),
                                 PrimaryButton(
                                   label: 'Try again',
                                   onPressed: () {
                                     if (!identical(attempt, _repository)) return;
                                     setState(() {
-                                      _repository = Future.sync(widget.open);
+                                      _repository = _start();
                                     });
                                   },
                                 ),
