@@ -61,6 +61,7 @@ flutter run
    flutterfire configure
    ```
    Ye `lib/firebase_options.dart` ko asli settings se badal deti hai. Phir `flutter run`.
+5. Pehli dafa app chalne pe demo data khud ban jata hai.
 
 > Rules sirf signed-in users ko data dete hain (`request.auth != null`). App har phone par Firebase **anonymous** sign-in karti hai, staff ka login PIN se hi hota hai. Yani bahar se bina app ke koi data nahi parh sakta, lekin jis ke paas app ho wo poora `punchit/state` parh/likh sakta hai, aur staff PIN bhi isi document mein hain. Asli restaurant ke liye har staff ka apna Firebase account aur PIN hash lagana zaroori hai.
 

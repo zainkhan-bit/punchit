@@ -39,7 +39,8 @@ Future<PosRepository> openRepository({
     await auth.signInAnonymously().timeout(const Duration(seconds: 10));
   }
   debugPrint('Anonymous sign-in OK uid=${auth.currentUser?.uid}');
-  final repo = FirestorePosRepository(FirebaseFirestore.instance);
+  // Seeds demo data only when punchit/state is missing; existing data is kept.
+  final repo = FirestorePosRepository(FirebaseFirestore.instance, allowDemoData: true);
   try {
     await repo.start().timeout(const Duration(seconds: 10));
     debugPrint('Firestore start OK');

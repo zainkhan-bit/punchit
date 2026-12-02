@@ -42,6 +42,23 @@ void main() {
     expect(server.syncsAcrossDevices, isTrue);
   });
 
+  test('Maujood data par demo data dobara nahi likha jata', () async {
+    final id = await server.placeOrder(
+      type: OrderType.takeaway,
+      serverId: 1,
+      customerName: 'Usman',
+      items: [await fries(server)],
+    );
+    final before = (await db.doc('punchit/state').get()).data()?['json'];
+
+    final phone = FirestorePosRepository(db, allowDemoData: true);
+    addTearDown(phone.dispose);
+    await phone.start();
+
+    expect((await db.doc('punchit/state').get()).data()?['json'], before);
+    expect((await phone.getOrders()).any((o) => o.id == id), isTrue);
+  });
+
   test('Ek phone ka order doosre phone par khud aa jata hai', () async {
     var kitchenUpdates = 0;
     kitchen.changes.addListener(() => kitchenUpdates++);
