@@ -53,15 +53,17 @@ flutter run
 **Firebase setup (ek dafa):**
 
 1. [console.firebase.google.com](https://console.firebase.google.com) par project banao, phir Build -> Firestore Database -> Create database (location `asia-south1`).
-2. Firestore -> **Rules** tab mein repo ki `firestore.rules` file ka text paste kar ke Publish karo.
-3. `app` folder mein:
+2. Build -> **Authentication** -> Get started -> **Sign-in method** -> **Anonymous** ON karo. App start hote hi khud anonymous sign-in karti hai; ye band ho to app Firestore se connect nahi hogi.
+3. Firestore -> **Rules** tab mein repo ki `firestore.rules` file ka text paste kar ke Publish karo.
+4. `app` folder mein:
    ```bash
    dart pub global activate flutterfire_cli
    flutterfire configure
    ```
    Ye `lib/firebase_options.dart` ko asli settings se badal deti hai. Phir `flutter run`.
+5. Pehli dafa app chalne pe demo data khud ban jata hai.
 
-> Rules sirf demo ke liye khule hain: jis ke paas app ho wo data parh/likh sakta hai, aur staff PIN bhi isi document mein hain. Asli restaurant ke liye Firebase Auth aur PIN hash lagana zaroori hai.
+> Rules sirf signed-in users ko data dete hain (`request.auth != null`). App har phone par Firebase **anonymous** sign-in karti hai, staff ka login PIN se hi hota hai. Yani bahar se bina app ke koi data nahi parh sakta, lekin jis ke paas app ho wo poora `punchit/state` parh/likh sakta hai, aur staff PIN bhi isi document mein hain. Asli restaurant ke liye har staff ka apna Firebase account aur PIN hash lagana zaroori hai.
 
 ---
 
@@ -164,9 +166,3 @@ flutter run
 ## Responsive Desktop & Mobile Support
 
 App includes a built-in `MobileFrameWrapper` inside `main.dart`. When running on desktop (Windows, macOS, Linux) or Web browsers, the UI is automatically centered and framed inside a sleek 450px mobile device container with dark elevation, while rendering natively full-screen on physical mobile phones.
-
----
-
-## AI assistance
-
-UI redesign (animations, 3D effects), data persistence aur Firebase sync mein Claude (AI) se madad li gayi.

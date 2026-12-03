@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,9 +32,18 @@ Future<PosRepository> openRepository({
   if (Firebase.apps.every((app) => app.name != '[DEFAULT]')) {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
-  final repo = FirestorePosRepository(FirebaseFirestore.instance);
+  debugPrint('Firebase init OK');
+  // firestore.rules allow only signed-in users; staff login stays on PIN.
+  final auth = FirebaseAuth.instance;
+  if (auth.currentUser == null) {
+    await auth.signInAnonymously().timeout(const Duration(seconds: 10));
+  }
+  debugPrint('Anonymous sign-in OK uid=${auth.currentUser?.uid}');
+  // Seeds demo data only when punchit/state is missing; existing data is kept.
+  final repo = FirestorePosRepository(FirebaseFirestore.instance, allowDemoData: true);
   try {
     await repo.start().timeout(const Duration(seconds: 10));
+    debugPrint('Firestore start OK');
     return repo;
   } catch (_) {
     await repo.dispose();
@@ -56,7 +66,16 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
   @override
   void initState() {
     super.initState();
-    _repository = Future.sync(widget.open);
+    _repository = _start();
+  }
+
+  Future<PosRepository> _start() async {
+    try {
+      return await widget.open();
+    } catch (error, stackTrace) {
+      if (kDebugMode) debugPrint('Workspace startup failed: $error\n$stackTrace');
+      rethrow;
+    }
   }
 
   @override
@@ -105,13 +124,20 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
                                   'Check your connection and try again. '
                                   'If this continues, contact your manager.',
                                 ),
+                                if (kDebugMode && snapshot.hasError) ...[
+                                  const SizedBox(height: 12),
+                                  SelectableText(
+                                    '${snapshot.error}',
+                                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                                  ),
+                                ],
                                 const SizedBox(height: 20),
                                 PrimaryButton(
                                   label: 'Try again',
                                   onPressed: () {
                                     if (!identical(attempt, _repository)) return;
                                     setState(() {
-                                      _repository = Future.sync(widget.open);
+                                      _repository = _start();
                                     });
                                   },
                                 ),
