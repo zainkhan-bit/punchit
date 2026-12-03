@@ -7,6 +7,7 @@ import 'package:punchit_app/core/bill_calculator.dart';
 import 'package:punchit_app/data/firestore_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
+import 'package:punchit_app/widgets/ui_kit.dart';
 
 import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText, ticketAction;
 
@@ -99,6 +100,56 @@ void main() {
   });
 
   group('Menu', () {
+    testWidgets('Item OFF/ON server ke menu mein foran', (t) async {
+      bigPhone(t);
+      await t.pumpWidget(phone(server));
+      await login(t, 'S101');
+      await tapText(t, 'Takeaway');
+      final fries = (await t.runAsync(() => menuItem(owner, 'Fries')))!;
+      Finder friesCard() => find.ancestor(of: find.text('Fries'), matching: find.byType(InfoCard));
+
+      await t.runAsync(() => owner.saveMenuItem(MenuItem(
+            id: fries.id, categoryId: fries.categoryId, name: fries.name,
+            price: fries.price, isAvailable: false)));
+      await sync(t);
+      expect(find.descendant(of: friesCard(), matching: find.text('Unavailable')), findsOneWidget);
+
+      await t.runAsync(() => owner.saveMenuItem(MenuItem(
+            id: fries.id, categoryId: fries.categoryId, name: fries.name, price: fries.price)));
+      await sync(t);
+      expect(find.descendant(of: friesCard(), matching: find.text('Unavailable')), findsNothing);
+      await quickAdd(t, 'Fries');
+      expect(find.textContaining('View order · 1 item'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Naya product + topping group server ko foran dikhe', (t) async {
+      bigPhone(t);
+      await t.pumpWidget(phone(server));
+      await login(t, 'S101');
+      await tapText(t, 'Takeaway');
+
+      await t.runAsync(() async {
+        final dip = await owner.saveModifierGroup(const ModifierGroup(
+          id: 0, name: 'Dip', minSelect: 1, maxSelect: 1,
+          options: [ModifierOption(id: 0, name: 'Garlic Mayo', price: 50)],
+        ));
+        await owner.saveMenuItem(MenuItem(
+          id: 0, categoryId: 2, name: 'Loaded Fries', price: 550, modifierGroups: [dip],
+        ));
+      });
+      await sync(t);
+
+      await t.enterText(find.widgetWithText(TextField, 'Search menu'), 'Loaded');
+      await t.pumpAndSettle();
+      await tapText(t, 'Loaded Fries');
+      expect(find.text('Dip'), findsOneWidget);
+      expect(find.text('Garlic Mayo +Rs 50'), findsOneWidget);
+      await tapText(t, 'Add 1 to order · Rs 600');
+      expect(find.textContaining('View order · 1 item · Rs 600'), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
+
     test('Category jis mein products hon delete nahi hoti', () async {
       final pizza = (await owner.getCategories()).firstWhere((c) => c.name == 'Pizza');
       await expectLater(

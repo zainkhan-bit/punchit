@@ -30,33 +30,43 @@ class _MenuScreenState extends State<MenuScreen> {
   bool _loading = true;
   bool _loadFailed = false;
   bool _leaving = false;
+  late final PosRepository _repo;
+  int _loadRevision = 0;
 
   @override
   void initState() {
     super.initState();
+    _repo = context.read<PosRepository>();
+    _repo.changes.addListener(_refresh);
     _load();
   }
 
   @override
   void dispose() {
+    _repo.changes.removeListener(_refresh);
     _searchCtrl.dispose();
     super.dispose();
   }
+
+  // Owner changes (item OFF/ON, new products) show up without reopening the menu.
+  void _refresh() => _load(quiet: true);
 
   void _clearSearch() {
     _searchCtrl.clear();
     setState(() => _search = '');
   }
 
-  Future<void> _load() async {
-    final repo = context.read<PosRepository>();
-    setState(() {
-      _loading = true;
-      _loadFailed = false;
-    });
+  Future<void> _load({bool quiet = false}) async {
+    final revision = ++_loadRevision;
+    if (!quiet) {
+      setState(() {
+        _loading = true;
+        _loadFailed = false;
+      });
+    }
     try {
-      final (categories, items) = await (repo.getCategories(), repo.getMenuItems()).wait;
-      if (!mounted) return;
+      final (categories, items) = await (_repo.getCategories(), _repo.getMenuItems()).wait;
+      if (!mounted || revision != _loadRevision) return;
       setState(() {
         _categories = categories;
         _items = items;
@@ -64,7 +74,7 @@ class _MenuScreenState extends State<MenuScreen> {
         _loading = false;
       });
     } catch (_) {
-      if (!mounted) return;
+      if (!mounted || revision != _loadRevision || (quiet && !_loadFailed)) return;
       setState(() {
         _loading = false;
         _loadFailed = true;
