@@ -417,10 +417,20 @@ class MockPosRepository implements PosRepository {
   }) async {
     await Future.delayed(_delay);
     _require(items.isNotEmpty, 'Kam az kam 1 item add karo');
-    // The cart holds copies; check the menu as it is now.
+    // The cart holds copies; use the menu as it is now (availability and prices).
+    final options = {for (final g in _groups) for (final o in g.options) o.id: o};
+    final lines = <CartItem>[];
     for (final line in items) {
       final current = _items.where((i) => i.id == line.item.id).firstOrNull;
       _require(current != null && current.isAvailable, '${line.item.name} abhi available nahi');
+      final modifiers = [for (final m in line.modifiers) options[m.id]];
+      _require(!modifiers.contains(null), '${line.item.name} ke options badal gaye hain. Item dobara add karo.');
+      lines.add(CartItem(
+        item: current!,
+        modifiers: modifiers.cast<ModifierOption>(),
+        quantity: line.quantity,
+        note: line.note,
+      ));
     }
 
     final server = _staff.where((s) => s.id == serverId).firstOrNull;
@@ -446,7 +456,7 @@ class MockPosRepository implements PosRepository {
       server: server!,
       customerName: customerName ?? '',
       customerPhone: customerPhone ?? '',
-      items: List.of(items),
+      items: lines,
     );
     _orders.insert(0, order);
     _changed();

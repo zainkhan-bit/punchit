@@ -502,5 +502,58 @@ void main() {
       await phone2.start();
       expect((await phone2.getOrders()).any((o) => o.id == id), isTrue);
     });
+
+    test('Price badli ho to order nayi price aur nayi topping price pe bane', () async {
+      final menu = await server.getMenuItems();
+      final pizza = menu.firstWhere((i) => i.name == 'Veggie Pizza (M)');
+      final crust = pizza.modifierGroups.firstWhere((g) => g.name == 'Crust').options.first;
+      final cheese = pizza.modifierGroups
+          .firstWhere((g) => g.name == 'Extra Toppings').options
+          .firstWhere((o) => o.name == 'Extra Cheese');
+      final staleLine = CartItem(item: pizza, modifiers: [crust, cheese], quantity: 2);
+      expect(staleLine.lineTotal, 2 * (1250 + 200));
+
+      // Owner changes prices on another phone.
+      await server.saveMenuItem(MenuItem(
+        id: pizza.id, categoryId: pizza.categoryId, name: pizza.name, price: 1300,
+        modifierGroups: pizza.modifierGroups,
+      ));
+      final toppings = (await server.getModifierGroups()).firstWhere((g) => g.name == 'Extra Toppings');
+      await server.saveModifierGroup(ModifierGroup(
+        id: toppings.id, name: toppings.name, minSelect: toppings.minSelect,
+        maxSelect: toppings.maxSelect,
+        options: [
+          for (final o in toppings.options)
+            o.id == cheese.id ? ModifierOption(id: o.id, name: o.name, price: 250) : o,
+        ],
+      ));
+
+      final id = await server.placeOrder(
+        type: OrderType.takeaway, serverId: 1, items: [staleLine],
+      );
+      final order = (await server.getOrders()).firstWhere((o) => o.id == id);
+      expect(order.subtotal, 2 * (1300 + 250));
+    });
+
+    testWidgets('Price badli ho to Review pe naya total dikhe', (t) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(phone(server));
+      await login(t, 'S101');
+      await tapText(t, 'Takeaway');
+      await quickAdd(t, 'Fries');
+      expect(find.text('View order · 1 item · Rs 350'), findsOneWidget);
+
+      final fries = (await t.runAsync(server.getMenuItems))!.firstWhere((i) => i.name == 'Fries');
+      await t.runAsync(() => server.saveMenuItem(MenuItem(
+        id: fries.id, categoryId: fries.categoryId, name: fries.name, price: 400,
+      )));
+
+      await tap(t, find.textContaining('View order'));
+      expect(find.text('Rs 400'), findsWidgets);
+      expect(find.text('Rs 350'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+    });
   });
 }
