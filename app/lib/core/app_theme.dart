@@ -224,7 +224,7 @@ class AppTheme {
   }
 }
 
-String itemCount(int n) => n == 1 ? '1 item' : '$n items';
+String countLabel(int n, String noun) => n == 1 ? '1 $noun' : '$n ${noun}s';
 
 String rs(double amount) {
   final rounded = amount.round();

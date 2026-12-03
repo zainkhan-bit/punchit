@@ -302,6 +302,7 @@ void main() {
       expect(find.text('${paid.length}'), findsWidgets);
       expect(find.text('Cash · ${cashOrders.length} orders'), findsOneWidget);
       expect(find.text(rs(sum(cashOrders))), findsWidgets);
+      expect(find.text('Card · 1 order'), findsOneWidget);
       expect(find.text(rs(sum(cardOrders))), findsWidgets);
       await t.pumpWidget(const SizedBox());
     });
