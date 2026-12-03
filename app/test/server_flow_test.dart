@@ -365,6 +365,9 @@ void main() {
       expect(rs(1435500), 'Rs 1,435,500');
       expect(rs(999), 'Rs 999');
       expect(rs(0), 'Rs 0');
+      expect(rs(-100), '-Rs 100');
+      expect(rs(-1500), '-Rs 1,500');
+      expect(rs(-0.4), 'Rs 0');
     });
 
     testWidgets(
