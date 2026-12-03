@@ -415,6 +415,11 @@ class MockPosRepository implements PosRepository {
   }) async {
     await Future.delayed(_delay);
     _require(items.isNotEmpty, 'Kam az kam 1 item add karo');
+    // The cart holds copies; check the menu as it is now.
+    for (final line in items) {
+      final current = _items.where((i) => i.id == line.item.id).firstOrNull;
+      _require(current != null && current.isAvailable, '${line.item.name} abhi available nahi');
+    }
 
     final server = _staff.where((s) => s.id == serverId).firstOrNull;
     _require(server != null, 'Server select karo');

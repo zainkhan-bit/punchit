@@ -447,5 +447,22 @@ void main() {
       expect(order.isActive, isTrue);
       await t.pumpWidget(const SizedBox());
     });
+
+    test('Cart mein item ho aur Owner use OFF kar de to order na jaye', () async {
+      final fries = (await server.getMenuItems()).firstWhere((i) => i.name == 'Fries');
+      await server.saveMenuItem(MenuItem(
+        id: fries.id, categoryId: fries.categoryId, name: fries.name,
+        price: fries.price, isAvailable: false,
+      ));
+      await expectLater(
+        server.placeOrder(
+          type: OrderType.takeaway, serverId: 1,
+          items: [CartItem(item: fries, modifiers: [])], // stale copy, still "available"
+        ),
+        throwsA(isA<PosRuleException>().having(
+          (e) => e.message, 'message', 'Fries abhi available nahi',
+        )),
+      );
+    });
   });
 }
