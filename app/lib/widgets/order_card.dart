@@ -51,7 +51,7 @@ class OrderCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${order.itemCount} items · ${timeLabel(time)} · ${order.server.name}',
+                    '${itemCount(order.itemCount)} · ${timeLabel(time)} · ${order.server.name}',
                     style: TextStyle(
                       fontSize: 12,
                       color: scheme.onSurfaceVariant,

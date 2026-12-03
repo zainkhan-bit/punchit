@@ -142,7 +142,7 @@ void main() {
     await tapText(t, 'Burgers');
     await t.tap(find.byTooltip('Add').first);
     await t.pumpAndSettle();
-    await tapText(t, 'View order · 1 items · Rs 650');
+    await tapText(t, 'View order · 1 item · Rs 650');
     await tapText(t, 'Clear cart');
     await tapText(t, 'Haan, clear');
     expect(find.text('Cart khali hai. Wapas ja kar items add karo.'), findsOneWidget);
@@ -151,7 +151,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('Add').first);
     await t.pumpAndSettle();
-    await tapText(t, 'View order · 1 items · Rs 650');
+    await tapText(t, 'View order · 1 item · Rs 650');
     await tapText(t, 'Send to kitchen');
     await tapText(t, 'View active orders');
     await tapText(t, '#1001 · Takeaway');

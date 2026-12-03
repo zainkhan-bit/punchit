@@ -464,5 +464,24 @@ void main() {
         )),
       );
     });
+
+    testWidgets('1 item singular, 2 items plural', (t) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(phone(server));
+      await login(t, 'S101');
+      await tapText(t, 'Takeaway');
+      await quickAdd(t, 'Mineral Water');
+      expect(find.text('View order · 1 item · Rs 100'), findsOneWidget);
+      await quickAdd(t, 'Mineral Water');
+      expect(find.text('View order · 2 items · Rs 200'), findsOneWidget);
+      await tap(t, find.textContaining('View order'));
+      await tap(t, find.byTooltip('Decrease quantity'));
+      await tapText(t, 'Send to kitchen');
+      await tapText(t, 'Back to dashboard');
+      expect(find.textContaining(RegExp(r'^1 item · ')), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
   });
 }

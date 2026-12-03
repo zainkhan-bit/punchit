@@ -172,7 +172,7 @@ class _MenuScreenState extends State<MenuScreen> {
                 child: PrimaryButton(
                   label: order.cart.isEmpty
                       ? 'View order'
-                      : 'View order · ${order.itemCount} items · ${rs(order.subtotal)}',
+                      : 'View order · ${itemCount(order.itemCount)} · ${rs(order.subtotal)}',
                   onPressed: order.cart.isEmpty
                       ? null
                       : () => Navigator.of(context).push(
@@ -245,7 +245,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           ] else ...[
                             Text(
                               _categoryIndex == 0 && _search.isEmpty && _categories.isNotEmpty
-                                  ? 'Menu · ${items.length} items'
+                                  ? 'Menu · ${itemCount(items.length)}'
                                   : section,
                               style: theme.textTheme.labelLarge,
                             ),

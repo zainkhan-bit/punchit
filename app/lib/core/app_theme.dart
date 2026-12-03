@@ -224,6 +224,8 @@ class AppTheme {
   }
 }
 
+String itemCount(int n) => n == 1 ? '1 item' : '$n items';
+
 String rs(double amount) {
   final s = amount.toStringAsFixed(0);
   final buf = StringBuffer();
