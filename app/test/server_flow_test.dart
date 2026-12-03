@@ -22,6 +22,16 @@ Widget phone(PosRepository repo) => MultiProvider(
     );
 
 Future<void> tap(WidgetTester t, Finder f) async {
+  if (f.evaluate().isEmpty) {
+    // Lazy lists only build what is on screen.
+    await t.scrollUntilVisible(f.first, 200,
+        scrollable: find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first);
+  }
   await t.ensureVisible(f.first);
   await t.pumpAndSettle();
   await t.tap(f.first);
@@ -390,6 +400,51 @@ void main() {
       final mine = (await t.runAsync(server.getOrders))!
           .where((o) => o.server.id == 1 && o.table?.id == 1 && o.isActive);
       expect(mine, isEmpty);
+      await t.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('Payment: dusre phone ne Card band kiya to asal wajah dikhe',
+        (t) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final fries = (await t.runAsync(server.getMenuItems))!
+          .firstWhere((i) => i.name == 'Fries');
+      final id = (await t.runAsync(() => server.placeOrder(
+            type: OrderType.takeaway,
+            serverId: 1,
+            customerName: 'Card test',
+            items: [CartItem(item: fries, modifiers: [])],
+          )))!;
+      await t.pumpWidget(phone(server));
+      await login(t, 'S101');
+      await tap(t, find.textContaining('#$id'));
+      await tapText(t, 'Card');
+      final ref = find.widgetWithText(TextField, 'Card reference');
+      await t.scrollUntilVisible(ref, 200,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first);
+      await t.enterText(ref, 'TXN-1');
+      await t.pumpAndSettle();
+
+      // Manager turns Card off on another phone.
+      final card = (await t.runAsync(server.getPaymentMethods))!
+          .firstWhere((m) => m.name == 'Card');
+      await t.runAsync(() => server.savePaymentMethod(PaymentMethod(
+          id: card.id,
+          name: card.name,
+          taxPercent: card.taxPercent,
+          isActive: false)));
+
+      await tap(t, find.widgetWithText(FilledButton, 'Record Card payment'));
+      expect(find.textContaining('Card abhi band hai'), findsOneWidget);
+      final order =
+          (await t.runAsync(server.getOrders))!.firstWhere((o) => o.id == id);
+      expect(order.isActive, isTrue);
       await t.pumpWidget(const SizedBox());
     });
   });

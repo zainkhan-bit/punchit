@@ -475,8 +475,10 @@ class MockPosRepository implements PosRepository {
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
     _require(o != null, 'Order nahi mila');
     _require(o!.isActive, 'Order #$orderId ki payment pehle ho chuki hai');
-    _require(method.isActive, '${method.name} abhi band hai');
-    _applyPayment(o, method, discount, amountReceived, reference.trim());
+    // Use the stored method: the caller's copy may be stale (turned off or tax changed).
+    final current = _paymentMethods.where((m) => m.id == method.id).firstOrNull;
+    _require(current != null && current.isActive, '${method.name} abhi band hai');
+    _applyPayment(o, current!, discount, amountReceived, reference.trim());
 
     final i = _tables.indexWhere((t) => t.id == o.table?.id);
     if (i != -1) _tables[i] = _tables[i].withStatus(TableStatus.free);
