@@ -182,7 +182,9 @@ class MockPosRepository implements PosRepository {
     _tables..clear()..addAll(tables);
     _paymentMethods..clear()..addAll(methods);
     _settings = settings;
-    _orders..clear()..addAll(orders);
+    // Assign, not clear(): clear() would first build the demo orders, whose
+    // paid sample fails validation once prices or tax have changed.
+    _orders = orders;
   }
 
   final List<Staff> _staff = [
@@ -276,7 +278,7 @@ class MockPosRepository implements PosRepository {
     const PaymentMethod(id: 2, name: 'Card', taxPercent: 5),
   ];
 
-  late final List<PlacedOrder> _orders = [
+  late List<PlacedOrder> _orders = [
     PlacedOrder(
       id: 999,
       type: OrderType.takeaway,
@@ -340,7 +342,7 @@ class MockPosRepository implements PosRepository {
   );
 
   void _require(bool ok, String message) {
-    if (!ok) throw Exception(message);
+    if (!ok) throw PosRuleException(message);
   }
 
   T _upsert<T>(List<T> list, T value, int Function(T) idOf, T Function(int) withId) {
@@ -415,6 +417,21 @@ class MockPosRepository implements PosRepository {
   }) async {
     await Future.delayed(_delay);
     _require(items.isNotEmpty, 'Kam az kam 1 item add karo');
+    // The cart holds copies; use the menu as it is now (availability and prices).
+    final options = {for (final g in _groups) for (final o in g.options) o.id: o};
+    final lines = <CartItem>[];
+    for (final line in items) {
+      final current = _items.where((i) => i.id == line.item.id).firstOrNull;
+      _require(current != null && current.isAvailable, '${line.item.name} abhi available nahi');
+      final modifiers = [for (final m in line.modifiers) options[m.id]];
+      _require(!modifiers.contains(null), '${line.item.name} ke options badal gaye hain. Item dobara add karo.');
+      lines.add(CartItem(
+        item: current!,
+        modifiers: modifiers.cast<ModifierOption>(),
+        quantity: line.quantity,
+        note: line.note,
+      ));
+    }
 
     final server = _staff.where((s) => s.id == serverId).firstOrNull;
     _require(server != null, 'Server select karo');
@@ -439,7 +456,7 @@ class MockPosRepository implements PosRepository {
       server: server!,
       customerName: customerName ?? '',
       customerPhone: customerPhone ?? '',
-      items: List.of(items),
+      items: lines,
     );
     _orders.insert(0, order);
     _changed();
@@ -475,8 +492,10 @@ class MockPosRepository implements PosRepository {
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
     _require(o != null, 'Order nahi mila');
     _require(o!.isActive, 'Order #$orderId ki payment pehle ho chuki hai');
-    _require(method.isActive, '${method.name} abhi band hai');
-    _applyPayment(o, method, discount, amountReceived, reference.trim());
+    // Use the stored method: the caller's copy may be stale (turned off or tax changed).
+    final current = _paymentMethods.where((m) => m.id == method.id).firstOrNull;
+    _require(current != null && current.isActive, '${method.name} abhi band hai');
+    _applyPayment(o, current!, discount, amountReceived, reference.trim());
 
     final i = _tables.indexWhere((t) => t.id == o.table?.id);
     if (i != -1) _tables[i] = _tables[i].withStatus(TableStatus.free);

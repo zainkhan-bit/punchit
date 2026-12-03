@@ -150,7 +150,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 500));
     await t.pumpAndSettle();
     expect(find.text('Daily report'), findsOneWidget);
-    expect(find.text('Cash · 1 orders'), findsOneWidget);
+    expect(find.text('Cash · 1 order'), findsOneWidget);
     await tapText(t, 'Order history');
     expect(find.text('#996 · Main Hall · T1'), findsOneWidget);
     await tapText(t, 'Back to daily report');

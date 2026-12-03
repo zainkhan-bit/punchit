@@ -40,8 +40,10 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   Future<void> _loadTaxInfo() async {
     final repo = context.read<PosRepository>();
     try {
-      final (settings, methods) = await (repo.getSettings(), repo.getPaymentMethods()).wait;
+      final (settings, methods, menu) =
+          await (repo.getSettings(), repo.getPaymentMethods(), repo.getMenuItems()).wait;
       if (!mounted) return;
+      if (!_sending) context.read<OrderProvider>().syncPrices(menu);
       setState(() {
         _settings = settings;
         _methods = methods.where((method) => method.isActive).toList();
@@ -133,6 +135,14 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
         customerPhone: order.customerPhone.isEmpty ? null : order.customerPhone,
         items: List.of(order.cart),
       );
+    } on PosRuleException catch (e) {
+      // Rejected by a rule (e.g. table taken on another phone): not saved, so no retry check.
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = e.message;
+      });
+      return;
     } catch (_) {
       if (!mounted) return;
       setState(() {

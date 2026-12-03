@@ -157,12 +157,15 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
         reference: _isCash ? '' : _refCtrl.text.trim(),
       );
       if (mounted) _openReceipt(paid);
+    } on PosRuleException catch (e) {
+      // Rejected by a rule (e.g. method turned off on another phone): show why.
+      if (mounted) await _checkStatus(repository, rejected: e.message);
     } catch (_) {
       if (mounted) await _checkStatus(repository);
     }
   }
 
-  Future<void> _checkStatus(PosRepository repository) async {
+  Future<void> _checkStatus(PosRepository repository, {String? rejected}) async {
     try {
       final orders = await repository.getOrders();
       if (!mounted) return;
@@ -178,7 +181,8 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
               ? 'Could not find this order. Check its status before recording payment.'
               : _orderUnavailable
                   ? 'This order is closed.'
-                  : 'Payment was not confirmed. Check the payment before trying again.';
+                  : rejected ??
+                      'Payment was not confirmed. Check the payment before trying again.';
         });
       }
     } catch (_) {
