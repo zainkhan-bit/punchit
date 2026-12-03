@@ -356,5 +356,41 @@ void main() {
       expect(rs(999), 'Rs 999');
       expect(rs(0), 'Rs 0');
     });
+
+    testWidgets(
+        'Occupied table: dusre phone ne table le li to asal wajah dikhe',
+        (t) async {
+      await narrowPhone(t);
+      await t.pumpWidget(phone(server));
+      await login(t, 'S101');
+      await tapText(t, 'New dine-in order');
+      expect(find.text('T02 · Occupied'), findsOneWidget);
+      await tapText(t, 'T01 · Available');
+      await tapText(t, 'Continue to menu');
+      await quickAdd(t, 'Fries');
+      await tap(t, find.textContaining('View order'));
+
+      // Another phone takes table 1 first.
+      final other = FirestorePosRepository(db, allowDemoData: true);
+      await t.runAsync(other.start);
+      addTearDown(other.dispose);
+      final fries = (await t.runAsync(other.getMenuItems))!
+          .firstWhere((i) => i.name == 'Fries');
+      await t.runAsync(() => other.placeOrder(
+            type: OrderType.dineIn,
+            tableId: 1,
+            serverId: 2,
+            items: [CartItem(item: fries, modifiers: [])],
+          ));
+
+      await tapText(t, 'Send to kitchen');
+      expect(
+          find.textContaining('Table 1 already occupied hai'), findsOneWidget);
+      expect(find.text('Review and retry'), findsNothing);
+      final mine = (await t.runAsync(server.getOrders))!
+          .where((o) => o.server.id == 1 && o.table?.id == 1 && o.isActive);
+      expect(mine, isEmpty);
+      await t.pumpWidget(const SizedBox());
+    });
   });
 }

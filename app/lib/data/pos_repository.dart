@@ -2,6 +2,16 @@ import 'package:flutter/foundation.dart';
 
 import '../models/models.dart';
 
+/// A business rule rejected the request, so nothing was saved.
+class PosRuleException implements Exception {
+  const PosRuleException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'Exception: $message';
+}
+
 abstract class PosRepository {
   Listenable get changes;
 

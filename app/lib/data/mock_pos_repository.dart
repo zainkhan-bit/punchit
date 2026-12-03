@@ -340,7 +340,7 @@ class MockPosRepository implements PosRepository {
   );
 
   void _require(bool ok, String message) {
-    if (!ok) throw Exception(message);
+    if (!ok) throw PosRuleException(message);
   }
 
   T _upsert<T>(List<T> list, T value, int Function(T) idOf, T Function(int) withId) {

@@ -133,6 +133,14 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
         customerPhone: order.customerPhone.isEmpty ? null : order.customerPhone,
         items: List.of(order.cart),
       );
+    } on PosRuleException catch (e) {
+      // Rejected by a rule (e.g. table taken on another phone): not saved, so no retry check.
+      if (!mounted) return;
+      setState(() {
+        _sending = false;
+        _error = e.message;
+      });
+      return;
     } catch (_) {
       if (!mounted) return;
       setState(() {
