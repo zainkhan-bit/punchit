@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "458694910996",
+    "project_id": "punchit-434b0",
+    "storage_bucket": "punchit-434b0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:458694910996:android:fbebf8c16863b3f3fc7301",
+        "android_client_info": {
+          "package_name": "com.punchit.punchit_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAAASO9EaNK7X82uQNK2YJyNZC5m-k05uE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
