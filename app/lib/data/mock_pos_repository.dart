@@ -182,7 +182,9 @@ class MockPosRepository implements PosRepository {
     _tables..clear()..addAll(tables);
     _paymentMethods..clear()..addAll(methods);
     _settings = settings;
-    _orders..clear()..addAll(orders);
+    // Assign, not clear(): clear() would first build the demo orders, whose
+    // paid sample fails validation once prices or tax have changed.
+    _orders = orders;
   }
 
   final List<Staff> _staff = [
@@ -276,7 +278,7 @@ class MockPosRepository implements PosRepository {
     const PaymentMethod(id: 2, name: 'Card', taxPercent: 5),
   ];
 
-  late final List<PlacedOrder> _orders = [
+  late List<PlacedOrder> _orders = [
     PlacedOrder(
       id: 999,
       type: OrderType.takeaway,

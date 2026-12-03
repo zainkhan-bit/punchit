@@ -486,5 +486,21 @@ void main() {
       expect(find.textContaining(RegExp(r'^1 item · ')), findsOneWidget);
       await t.pumpWidget(const SizedBox());
     });
+
+    test('Owner Cash tax 25% kare to workspace kharab na ho', () async {
+      final cash = (await server.getPaymentMethods()).firstWhere((m) => m.name == 'Cash');
+      await server.savePaymentMethod(PaymentMethod(
+        id: cash.id, name: cash.name, taxPercent: 25,
+      ));
+      final fries = (await server.getMenuItems()).firstWhere((i) => i.name == 'Fries');
+      final id = await server.placeOrder(
+        type: OrderType.takeaway, serverId: 1,
+        items: [CartItem(item: fries, modifiers: [])],
+      );
+      final phone2 = FirestorePosRepository(db, allowDemoData: true);
+      addTearDown(phone2.dispose);
+      await phone2.start();
+      expect((await phone2.getOrders()).any((o) => o.id == id), isTrue);
+    });
   });
 }
