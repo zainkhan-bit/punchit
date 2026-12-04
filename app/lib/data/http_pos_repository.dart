@@ -235,6 +235,15 @@ class HttpPosRepository implements PosRepository {
     return batch;
   }
 
+  // shortcut: no backend endpoint for voids yet, so this stays on the local engine.
+  @override
+  Future<void> voidItem(int orderId, int lineId,
+      {required int approverId, required String reason, int? quantity}) async {
+    await _fallbackEngine.voidItem(orderId, lineId,
+        approverId: approverId, reason: reason, quantity: quantity);
+    _notify();
+  }
+
   @override
   Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) async {
     try {

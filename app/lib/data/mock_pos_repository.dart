@@ -524,6 +524,59 @@ class MockPosRepository implements PosRepository {
     return batch;
   }
 
+  /// Void and cancel need an active manager or owner, and a reason.
+  Approval _approval(int approverId, String reason, String who) {
+    final approver = _staff.where((s) => s.id == approverId).firstOrNull;
+    _require(
+        approver != null &&
+            approver.isActive &&
+            (approver.role == StaffRoles.manager || approver.role == StaffRoles.owner),
+        'Sirf manager ya owner $who kar sakta hai');
+    return Approval(
+      approverId: approver!.id,
+      approverName: approver.name,
+      at: DateTime.now(),
+      reason: reason.trim(),
+    );
+  }
+
+  @override
+  Future<void> voidItem(int orderId, int lineId,
+      {required int approverId, required String reason, int? quantity}) async {
+    await Future.delayed(_delay);
+    final approval = _approval(approverId, reason, 'void');
+    _require(approval.reason.isNotEmpty, 'Void ki wajah likho');
+    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, void nahi ho sakta');
+    final i = o.items.indexWhere((l) => l.lineId == lineId);
+    _require(i != -1, 'Item nahi mila');
+    final line = o.items[i];
+    _require(!line.isVoided, 'Yeh item pehle se void hai');
+    final qty = quantity ?? line.quantity;
+    _require(qty >= 1 && qty <= line.quantity, 'Void quantity 1 se ${line.quantity} ke beech ho');
+    final othersLeft = o.liveItems.any((l) => l != line);
+    _require(othersLeft || qty < line.quantity, 'Aakhri item void nahi ho sakta, poora order cancel karo');
+
+    if (qty == line.quantity) {
+      line.voided = approval;
+    } else {
+      // Keep the rest running; the voided part becomes its own line in the same KOT.
+      line.quantity -= qty;
+      o.items.insert(
+        i + 1,
+        CartItem(
+          item: line.item,
+          modifiers: line.modifiers,
+          quantity: qty,
+          note: line.note,
+          lineId: o.items.map((l) => l.lineId).reduce((a, b) => a > b ? a : b) + 1,
+          batch: line.batch,
+          voided: approval,
+        ),
+      );
+    }
+    _changed();
+  }
+
   @override
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false}) async {
     await Future.delayed(_delay);

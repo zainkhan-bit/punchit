@@ -3,11 +3,13 @@ import 'dart:convert';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:punchit_app/data/firestore_pos_repository.dart';
 import 'package:punchit_app/data/local_store.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
+import 'package:punchit_app/providers/order_provider.dart';
 import 'package:punchit_app/widgets/ui_kit.dart';
 
 import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText;
@@ -189,6 +191,145 @@ void main() {
       expect(find.descendant(of: addOn, matching: find.textContaining('Pizza')), findsNothing);
       expect(find.descendant(of: addOn, matching: find.textContaining('Ali')), findsOneWidget);
       await t.pumpWidget(const SizedBox());
+    });
+  });
+
+  group('Void', () {
+    bothRepos('Server approver reject, manager qty 1 void kare to line split', (repo) async {
+      final drink = (await orderOf(repo, 998)).items.firstWhere((l) => l.item.name == 'Soft Drink');
+      expect(drink.quantity, 2);
+      await expectLater(repo.voidItem(998, drink.lineId, approverId: 1, reason: 'Galti'),
+          rule('Sirf manager ya owner void kar sakta hai'));
+      await expectLater(repo.voidItem(998, drink.lineId, approverId: 5, reason: '  '),
+          rule('Void ki wajah likho'));
+      final before = (await orderOf(repo, 998)).subtotal;
+
+      await repo.voidItem(998, drink.lineId, approverId: 5, reason: 'Customer ne mana kiya', quantity: 1);
+      final o = await orderOf(repo, 998);
+      final drinks = o.items.where((l) => l.item.name == 'Soft Drink').toList();
+      expect(drinks.map((l) => (l.quantity, l.isVoided, l.batch)), [(1, false, 1), (1, true, 1)]);
+      expect(drinks.last.voided!.approverName, 'Zain');
+      expect(drinks.last.voided!.reason, 'Customer ne mana kiya');
+      expect(drinks.last.lineId, 3);
+      expect(o.subtotal, before - 150);
+      expect(o.itemCount, 2);
+      await expectLater(repo.voidItem(998, 3, approverId: 5, reason: 'x'), rule('Yeh item pehle se void hai'));
+    });
+
+    bothRepos('Poori qty default, owner bhi void kar sakta hai', (repo) async {
+      final drink = (await orderOf(repo, 998)).items.firstWhere((l) => l.item.name == 'Soft Drink');
+      await repo.voidItem(998, drink.lineId, approverId: 6, reason: 'Late');
+      final o = await orderOf(repo, 998);
+      expect(o.items.where((l) => l.item.name == 'Soft Drink').single.isVoided, isTrue);
+      expect(o.subtotal, 1450);
+    });
+
+    bothRepos('Aakhri item void nahi hota', (repo) async {
+      final burger = (await orderOf(repo, 999)).items.single;
+      await expectLater(repo.voidItem(999, burger.lineId, approverId: 5, reason: 'x'),
+          rule('Aakhri item void nahi ho sakta, poora order cancel karo'));
+      await repo.voidItem(999, burger.lineId, approverId: 5, reason: 'x', quantity: 1);
+      final again = (await orderOf(repo, 999)).items.first;
+      await expectLater(repo.voidItem(999, again.lineId, approverId: 5, reason: 'x'),
+          rule('Aakhri item void nahi ho sakta, poora order cancel karo'));
+    });
+
+    bothRepos('Paid order pe void reject', (repo) async {
+      await expectLater(repo.voidItem(996, 1, approverId: 5, reason: 'x'),
+          rule('Order #996 ki payment ho chuki hai, void nahi ho sakta'));
+    });
+
+    bothRepos('Inactive manager void approve nahi kar sakta', (repo) async {
+      final zain = (await repo.getAllStaff()).firstWhere((s) => s.employeeCode == 'M201');
+      await repo.saveStaff(Staff(id: zain.id, employeeCode: 'M201', name: 'Zain', role: zain.role, isActive: false));
+      expect(await repo.login('M201', '1234'), isNull);
+      await expectLater(repo.voidItem(998, 1, approverId: zain.id, reason: 'x'),
+          rule('Sirf manager ya owner void kar sakta hai'));
+    });
+  });
+
+  group('Void UI', () {
+    void tallPhone(WidgetTester t) {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+    }
+
+    Future<void> fill(WidgetTester t, String label, String text) async {
+      await t.enterText(find.widgetWithText(TextField, label), text);
+      await t.pump();
+    }
+
+    Staff? loggedIn(WidgetTester t) =>
+        Provider.of<OrderProvider>(t.element(find.byType(Scaffold).first), listen: false).loggedInStaff;
+
+    testWidgets('Server ke phone pe manager PIN se void, login S101 hi rahe, kitchen pe VOID', (t) async {
+      tallPhone(t);
+      final repo = MockPosRepository(latency: Duration.zero);
+      await t.pumpWidget(phone(repo));
+      await login(t, 'S101');
+      await tap(t, find.textContaining('#998'));
+      expect(find.text('Rs 1,750'), findsOneWidget);
+      await tap(t, find.text('Void').last); // Soft Drink x2
+
+      // Server's own PIN is not enough.
+      await fill(t, 'Manager/Owner ID', 'S102');
+      await fill(t, 'PIN', '1234');
+      await fill(t, 'Reason (required)', 'Customer ne cancel kiya');
+      await tap(t, find.widgetWithText(FilledButton, 'Void'));
+      expect(find.text('Sirf manager ya owner void kar sakta hai'), findsOneWidget);
+      await fill(t, 'Manager/Owner ID', 'M201');
+      await fill(t, 'PIN', '9999');
+      await tap(t, find.widgetWithText(FilledButton, 'Void'));
+      expect(find.text('Employee ID or PIN is incorrect.'), findsOneWidget);
+
+      await fill(t, 'PIN', '1234');
+      await tap(t, find.byTooltip('Less'));
+      expect(find.text('1 of 2'), findsOneWidget);
+      await tap(t, find.widgetWithText(FilledButton, 'Void'));
+      expect(find.text('Soft Drink voided.'), findsOneWidget);
+      expect(find.text('Rs 1,600'), findsOneWidget);
+      expect(find.textContaining('VOID · Customer ne cancel kiya · Zain'), findsOneWidget);
+      expect(loggedIn(t)?.employeeCode, 'S101');
+
+      await t.pumpWidget(phone(repo));
+      await login(t, 'K101');
+      await tapText(t, 'Ready');
+      expect(find.text('VOID · 1 × Soft Drink'), findsOneWidget);
+      expect(find.text('1 × Soft Drink'), findsOneWidget);
+    });
+
+    testWidgets('Receipt pe voided line nahi dikhti', (t) async {
+      tallPhone(t);
+      final repo = MockPosRepository(latency: Duration.zero);
+      await t.runAsync(() => repo.voidItem(998, 2, approverId: 5, reason: 'Late'));
+      await t.pumpWidget(phone(repo));
+      await login(t, 'S101');
+      await tap(t, find.textContaining('#998'));
+      expect(find.text('2 × Soft Drink'), findsOneWidget); // detail still shows it
+      await tapText(t, 'Collect payment');
+      await t.enterText(find.byKey(const ValueKey('cash-received')), '5000');
+      await t.pumpAndSettle();
+      await tap(t, find.widgetWithText(FilledButton, 'Confirm cash payment'));
+      expect(find.text('Payment successful'), findsOneWidget);
+      expect(find.text('1 × Chicken Tikka Pizza (M)'), findsOneWidget);
+      expect(find.textContaining('Soft Drink'), findsNothing);
+    });
+
+    testWidgets('Manager khud login ho to sirf wajah poochi jaye', (t) async {
+      tallPhone(t);
+      final repo = MockPosRepository(latency: Duration.zero);
+      await t.pumpWidget(phone(repo));
+      await login(t, 'M201');
+      await tapText(t, 'Take order');
+      await tap(t, find.textContaining('#998'));
+      await tap(t, find.text('Void').last);
+      expect(find.widgetWithText(TextField, 'PIN'), findsNothing);
+      await fill(t, 'Reason (required)', 'Late');
+      await tap(t, find.widgetWithText(FilledButton, 'Void'));
+      expect(find.textContaining('VOID · Late · Zain'), findsOneWidget);
+      expect(find.text('Rs 1,450'), findsNWidgets(2)); // pizza line and subtotal
+      expect(loggedIn(t)?.employeeCode, 'M201');
     });
   });
 }

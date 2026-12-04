@@ -44,6 +44,11 @@ abstract class PosRepository {
   /// [actorId] must be an active server, manager or owner.
   Future<int> addItems(int orderId, List<CartItem> items, {required int actorId});
 
+  /// Marks [quantity] (default: all) of a sent line as voided; a partial void splits the line.
+  /// [approverId] must be an active manager or owner.
+  Future<void> voidItem(int orderId, int lineId,
+      {required int approverId, required String reason, int? quantity});
+
   Future<AppSettings> getSettings();
 
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false});

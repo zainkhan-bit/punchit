@@ -5,6 +5,7 @@ import '../core/app_theme.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
+import '../widgets/approval_dialog.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui_kit.dart';
 import 'collect_payment_screen.dart';
@@ -24,6 +25,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   PlacedOrder? _order;
   bool _loading = true;
   bool _loadFailed = false;
+  String? _done;
   int _revision = 0;
   late final PosRepository _repository;
 
@@ -73,10 +75,28 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (mounted) _load();
   }
 
+  Future<void> _void(PlacedOrder order, CartItem line) async {
+    final ok = await showApprovalDialog(
+      context,
+      title: 'Void ${line.item.name}',
+      actionLabel: 'Void',
+      maxQuantity: line.quantity,
+      onApprove: (approverId, reason, quantity) => _repository.voidItem(
+        order.id,
+        line.lineId,
+        approverId: approverId,
+        reason: reason,
+        quantity: quantity,
+      ),
+    );
+    if (ok && mounted) setState(() => _done = '${line.item.name} voided.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = _order;
     final canAdd = context.watch<OrderProvider>().loggedInStaff?.role != StaffRoles.kitchen;
+    final canVoid = canAdd && order != null && order.isActive;
     return Scaffold(
       bottomNavigationBar: order == null || !order.isActive
           ? null
@@ -122,10 +142,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     else if (order == null)
                       const Text('Order not found.')
                     else ...[
+                      if (_done case final message?) ...[
+                        NoteBanner(text: message, type: NoteType.success),
+                        const SizedBox(height: 8),
+                      ],
                       NoteBanner(text: order.statusLabel),
                       const SizedBox(height: 12),
                       for (final ticket in order.tickets) ...[
-                        _TicketSection(order: order, ticket: ticket),
+                        _TicketSection(
+                          order: order,
+                          ticket: ticket,
+                          onVoid: canVoid ? (line) => _void(order, line) : null,
+                        ),
                         const SizedBox(height: 12),
                       ],
                       InfoCard(child: AmountRow('Subtotal', rs(order.subtotal), bold: true)),
@@ -144,8 +172,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 class _TicketSection extends StatelessWidget {
   final PlacedOrder order;
   final KitchenTicket ticket;
+  final void Function(CartItem line)? onVoid;
 
-  const _TicketSection({required this.order, required this.ticket});
+  const _TicketSection({required this.order, required this.ticket, required this.onVoid});
 
   @override
   Widget build(BuildContext context) {
@@ -171,7 +200,10 @@ class _TicketSection extends StatelessWidget {
           ),
           for (final line in order.linesOf(ticket.batch)) ...[
             const Divider(height: 20),
-            _SentLine(line: line),
+            _SentLine(
+              line: line,
+              onVoid: onVoid == null || line.isVoided ? null : () => onVoid!(line),
+            ),
           ],
         ],
       ),
@@ -181,8 +213,9 @@ class _TicketSection extends StatelessWidget {
 
 class _SentLine extends StatelessWidget {
   final CartItem line;
+  final VoidCallback? onVoid;
 
-  const _SentLine({required this.line});
+  const _SentLine({required this.line, required this.onVoid});
 
   @override
   Widget build(BuildContext context) {
@@ -216,6 +249,15 @@ class _SentLine extends StatelessWidget {
           Text(
             'VOID · ${voided.reason} · ${voided.approverName}, ${timeLabel(voided.at)}',
             style: TextStyle(color: scheme.error, fontSize: 12),
+          ),
+        if (onVoid != null)
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: onVoid,
+              icon: const Icon(Icons.block, size: 18),
+              label: const Text('Void'),
+            ),
           ),
       ],
     );
