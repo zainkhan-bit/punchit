@@ -45,6 +45,9 @@ class AppDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final staff = context.watch<OrderProvider>().loggedInStaff;
     final scheme = Theme.of(context).colorScheme;
+    // Kitchen staff only see the queue; everyone else except admins gets no queue.
+    final showOrderItems = staff?.role != StaffRoles.kitchen;
+    final showKitchen = staff?.canRunKitchen == true;
 
     return Drawer(
       backgroundColor: scheme.surface,
@@ -60,33 +63,37 @@ class AppDrawer extends StatelessWidget {
                     child: _StaffIdentity(staff: staff),
                   ),
                   const Divider(),
-                  _DrawerItem(
-                    icon: Icons.dashboard_outlined,
-                    label: 'Dashboard Overview',
-                    onTap: () => staff?.isAdmin == true
-                        ? _navTo(context, const AdminHomeScreen())
-                        : _openOrderTab(context, 0),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.add_shopping_cart_outlined,
-                    label: 'POS Order Punching',
-                    onTap: () => _openOrderTab(context, 0),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.table_restaurant_outlined,
-                    label: 'Tables & Floor Layout',
-                    onTap: () => _openOrderTab(context, 2),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.kitchen_outlined,
-                    label: 'Kitchen Display Queue',
-                    onTap: () => _navTo(context, const KitchenQueueScreen()),
-                  ),
-                  _DrawerItem(
-                    icon: Icons.receipt_long_outlined,
-                    label: 'Active & Paid Orders',
-                    onTap: () => _openOrderTab(context, 1),
-                  ),
+                  if (showOrderItems) ...[
+                    _DrawerItem(
+                      icon: Icons.dashboard_outlined,
+                      label: 'Dashboard Overview',
+                      onTap: () => staff?.isAdmin == true
+                          ? _navTo(context, const AdminHomeScreen())
+                          : _openOrderTab(context, 0),
+                    ),
+                    _DrawerItem(
+                      icon: Icons.add_shopping_cart_outlined,
+                      label: 'POS Order Punching',
+                      onTap: () => _openOrderTab(context, 0),
+                    ),
+                    _DrawerItem(
+                      icon: Icons.table_restaurant_outlined,
+                      label: 'Tables & Floor Layout',
+                      onTap: () => _openOrderTab(context, 2),
+                    ),
+                  ],
+                  if (showKitchen)
+                    _DrawerItem(
+                      icon: Icons.kitchen_outlined,
+                      label: 'Kitchen Display Queue',
+                      onTap: () => _navTo(context, const KitchenQueueScreen()),
+                    ),
+                  if (showOrderItems)
+                    _DrawerItem(
+                      icon: Icons.receipt_long_outlined,
+                      label: 'Active & Paid Orders',
+                      onTap: () => _openOrderTab(context, 1),
+                    ),
 
                   if (staff?.isAdmin == true) ...[
                     const Divider(height: 20),

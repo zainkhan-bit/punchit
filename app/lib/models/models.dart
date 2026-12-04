@@ -63,6 +63,9 @@ class Staff {
       role == StaffRoles.owner ||
       role == StaffRoles.superAdmin;
 
+  /// Kitchen staff and admins can move tickets through the kitchen.
+  bool get canRunKitchen => role == StaffRoles.kitchen || isAdmin;
+
   factory Staff.fromJson(Map<String, dynamic> j) => Staff(
     id: j['id'],
     employeeCode: j['employee_code'],
