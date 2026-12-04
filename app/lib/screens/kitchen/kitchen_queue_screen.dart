@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/layout.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../providers/order_provider.dart';
@@ -207,7 +208,10 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                 },
               ),
             Expanded(
-              child: RefreshIndicator(
+              child: LayoutBuilder(builder: (context, constraints) {
+                // Landscape and tablets show tickets side by side.
+                final columns = columnsFor(constraints.maxWidth - 2 * AppDimensions.screenPadding);
+                return RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -229,15 +233,21 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                     else if (shown.isEmpty && !_loadFailed)
                       Text(isReadyTab ? 'No orders ready yet.' : 'No tickets in this view.')
                     else
-                      for (final kot in shown)
-                        Padding(
-                          key: ValueKey(_kotKey(kot)),
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: _ticketCard(kot),
-                        ),
+                      CardColumns(
+                        columns: columns,
+                        children: [
+                          for (final kot in shown)
+                            Padding(
+                              key: ValueKey(_kotKey(kot)),
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: _ticketCard(kot),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
-              ),
+              );
+              }),
             ),
           ],
         ),

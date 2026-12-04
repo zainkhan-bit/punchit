@@ -43,6 +43,30 @@ flutter test
 flutter run
 ```
 
+### Phone ke liye APK
+
+```bash
+cd app
+flutter build apk --release --split-per-abi
+```
+
+Har processor ke liye alag, chhoti APK banti hai. Aaj kal ke phones ke liye `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` install karein.
+
+### Logo, app icon aur launch screen
+
+Logo files `app/assets/branding/` mein hain. Icon ya logo badlein to yeh dobara chalayein (settings `pubspec.yaml` mein hain):
+
+```bash
+cd app
+dart run flutter_launcher_icons
+dart run flutter_native_splash:create
+```
+
+### Speed
+
+- Startup: Firebase pehle wala anonymous session wapas use karti hai, aur workspace pehle phone ke cache se khulta hai; server ka data baad mein aa jata hai.
+- `flutter test test/perf_benchmark_test.dart` workspace JSON (50, 300, 1000 orders) aur menu rebuild ke numbers print karta hai.
+
 ### Data aur sync (Firebase Firestore)
 
 - **Firebase laga ho to:** saare phones ek hi Firestore database use karte hain. Server ke phone se order lagao, kitchen ke phone par foran aa jata hai. Login screen par **"Live sync · Firebase"** likha aata hai.
@@ -178,4 +202,6 @@ flutter run
 
 ## Responsive Desktop & Mobile Support
 
-App includes a built-in `MobileFrameWrapper` inside `main.dart`. When running on desktop (Windows, macOS, Linux) or Web browsers, the UI is automatically centered and framed inside a sleek 450px mobile device container with dark elevation, while rendering natively full-screen on physical mobile phones.
+- **Android / iOS:** app hamesha poori screen use karti hai, portrait aur landscape dono mein. Landscape mein login aur payment do columns mein, menu mein zyada columns aur cart side panel, kitchen tickets 2–3 columns mein.
+- **Web / desktop:** window 500–900 px ho to app 480 px phone frame mein, 900 px se zyada ho to 1400 px card mein dikhti hai. Andar ki screens frame ka size dekhti hain, window ka nahi.
+- Layout faisle `core/layout.dart` (`isWide`, `isLandscape`, `columnsFor`) se hote hain, jo screen ko milne wali jagah (LayoutBuilder) dekhte hain.

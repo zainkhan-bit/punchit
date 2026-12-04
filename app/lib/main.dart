@@ -14,6 +14,7 @@ import 'data/pos_repository.dart';
 import 'firebase_options.dart';
 import 'providers/order_provider.dart';
 import 'screens/login_screen.dart';
+import 'widgets/branding.dart';
 import 'widgets/ui_kit.dart';
 
 void main() {
@@ -29,21 +30,27 @@ Future<PosRepository> openRepository({
     return MockPosRepository(store: SharedPrefsStore(prefs));
   }
 
+  final clock = Stopwatch()..start();
   if (Firebase.apps.every((app) => app.name != '[DEFAULT]')) {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
-  debugPrint('Firebase init OK');
+  debugPrint('Firebase init OK ${clock.elapsedMilliseconds}ms');
+  // Keep the workspace on the device so the next launch can show it before the network answers.
+  FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
   // firestore.rules allow only signed-in users; staff login stays on PIN.
   final auth = FirebaseAuth.instance;
-  if (auth.currentUser == null) {
+  // currentUser is null until the saved session is restored; wait for it, or every launch makes a new user.
+  final saved = auth.currentUser ??
+      await auth.authStateChanges().first.timeout(const Duration(seconds: 5), onTimeout: () => null);
+  if (saved == null) {
     await auth.signInAnonymously().timeout(const Duration(seconds: 10));
   }
-  debugPrint('Anonymous sign-in OK uid=${auth.currentUser?.uid}');
+  debugPrint('Anonymous sign-in OK ${clock.elapsedMilliseconds}ms uid=${auth.currentUser?.uid}');
   // Seeds demo data only when punchit/state is missing; existing data is kept.
   final repo = FirestorePosRepository(FirebaseFirestore.instance, allowDemoData: true);
   try {
     await repo.start().timeout(const Duration(seconds: 10));
-    debugPrint('Firestore start OK');
+    debugPrint('Firestore start OK ${clock.elapsedMilliseconds}ms');
     return repo;
   } catch (_) {
     await repo.dispose();
@@ -104,8 +111,15 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
                       padding: const EdgeInsets.all(AppDimensions.screenPadding),
                       child: snapshot.connectionState != ConnectionState.done
                           ? const Center(
-                              child: CircularProgressIndicator(
-                                semanticsLabel: 'Connecting to your workspace',
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AppLogo(size: 96),
+                                  SizedBox(height: 24),
+                                  CircularProgressIndicator(
+                                    semanticsLabel: 'Connecting to your workspace',
+                                  ),
+                                ],
                               ),
                             )
                           : Column(
@@ -155,6 +169,13 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
   }
 }
 
+/// The centered phone/desktop frame is only for web and desktop windows.
+bool get usesDeviceFrame =>
+    kIsWeb ||
+    defaultTargetPlatform == TargetPlatform.windows ||
+    defaultTargetPlatform == TargetPlatform.macOS ||
+    defaultTargetPlatform == TargetPlatform.linux;
+
 /// Root application widget configuring Theme, Navigation & Responsive Multi-Device Frame.
 class PunchItApp extends StatelessWidget {
   const PunchItApp({
@@ -169,64 +190,46 @@ class PunchItApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PunchIt Fusion SaaS',
+      title: 'PunchIt',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        // Adaptive desktop multi-pane container when screen is wide, retaining phone frame for compact viewports
-        if (media.size.width > 900) {
-          return Container(
-            color: const Color(0xFF0D1411),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1400, maxHeight: 1000),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black38,
-                        blurRadius: 32,
-                        spreadRadius: 8,
-                      ),
-                    ],
+        // Phones and tablets always use the whole screen, in both orientations.
+        if (!usesDeviceFrame) return child!;
+        final desktop = media.size.width > 900;
+        if (!desktop && media.size.width <= 500) return child!;
+        return Container(
+          color: const Color(0xFF0D1411),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: desktop
+                  ? const BoxConstraints(maxWidth: 1400, maxHeight: 1000)
+                  : const BoxConstraints(maxWidth: 480, maxHeight: 920),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: BorderRadius.circular(desktop ? 16 : 24),
+                  boxShadow: [
+                    desktop
+                        ? const BoxShadow(color: Colors.black38, blurRadius: 32, spreadRadius: 8)
+                        : const BoxShadow(color: Colors.black54, blurRadius: 24, spreadRadius: 4),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                // Screens inside the frame must see the frame's size, not the window's.
+                child: LayoutBuilder(
+                  builder: (context, box) => MediaQuery(
+                    data: media.copyWith(size: box.biggest),
+                    child: child!,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: child,
                 ),
               ),
             ),
-          );
-        } else if (media.size.width > 500) {
-          return Container(
-            color: const Color(0xFF0D1411),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480, maxHeight: 920),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black54,
-                        blurRadius: 24,
-                        spreadRadius: 4,
-                      ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: child,
-                ),
-              ),
-            ),
-          );
-        }
-        return child!;
+          ),
+        );
       },
       home: home,
     );

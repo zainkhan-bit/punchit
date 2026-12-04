@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
+import '../core/layout.dart';
 import '../core/bill_calculator.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
@@ -250,161 +251,191 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
                 trailing: _paying ? const SizedBox.shrink() : null,
               ),
               Expanded(
-                child: ListView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.all(AppDimensions.screenPadding),
-                  children: [
-                    if (_loading)
-                      const Center(child: CircularProgressIndicator(
-                        semanticsLabel: 'Loading payment settings',
-                      ))
-                    else if (_loadFailed) ...[
-                      const NoteBanner(
-                        text: 'Could not load payment settings.',
-                        type: NoteType.error,
-                      ),
-                      TextButton(onPressed: _load, child: const Text('Try again')),
-                    ] else if (bill == null || method == null)
-                      const NoteBanner(
-                        text: 'No active payment methods are configured.',
-                        type: NoteType.warning,
-                      )
-                    else ...[
-                      if (_error case final message?) ...[
-                        NoteBanner(text: message, type: NoteType.error),
-                        const SizedBox(height: 12),
-                      ] else if (!_order.isActive) ...[
-                        const NoteBanner(text: 'This order is already closed.', type: NoteType.warning),
-                        const SizedBox(height: 12),
-                      ],
-                      InfoCard(
-                        color: scheme.primaryContainer,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Amount due', style: TextStyle(color: scheme.onPrimaryContainer)),
-                            Text(
-                              rs(bill.total),
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                color: scheme.onPrimaryContainer,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      InfoCard(
-                        child: Column(
-                          children: [
-                            AmountRow('Subtotal', rs(bill.subtotal)),
-                            if (bill.discount > 0) AmountRow('Discount', '- ${rs(bill.discount)}'),
-                            if (bill.serviceCharge > 0)
-                              AmountRow('Service charge', rs(bill.serviceCharge)),
-                            AmountRow(
-                              'Tax · ${_pct(bill.taxPercent)}% (${method.name})',
-                              rs(bill.tax),
-                            ),
-                            const Divider(),
-                            AmountRow('Total', rs(bill.total), bold: true),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _discountCtrl,
-                        readOnly: _paying,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(
-                          labelText: 'Discount (Rs)',
-                          hintText: '0',
-                          floatingLabelBehavior: FloatingLabelBehavior.always,
-                        ),
-                        onChanged: (_) => setState(() => _preset = null),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          Pill(
-                            label: 'No discount',
-                            selected: _preset == null && discount == 0,
-                            onTap: _paying ? null : () => _applyDiscount(null, 0),
-                          ),
-                          for (final percent in [5, 10, 15])
-                            Pill(
-                              label: '$percent% off',
-                              selected: _preset == '$percent%',
-                              onTap: _paying ? null : () => _applyDiscount(
-                                '$percent%', (_order.subtotal * percent / 100).roundToDouble(),
-                              ),
-                            ),
-                          Pill(
-                            label: 'Rs 100 off',
-                            selected: _preset == 'Rs 100',
-                            onTap: _paying ? null : () => _applyDiscount('Rs 100', 100),
-                          ),
-                        ],
-                      ),
-                      if (discount == null || discount > _order.subtotal) ...[
-                        const SizedBox(height: 8),
-                        NoteBanner(
-                          text: discount == null
-                              ? 'Enter a valid discount.'
-                              : 'Discount subtotal se zyada nahi ho sakta',
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    const padding = EdgeInsets.all(AppDimensions.screenPadding);
+                    final ready = !_loading && !_loadFailed && bill != null && method != null;
+                    final summary = <Widget>[
+                      if (_loading)
+                        const Center(child: CircularProgressIndicator(
+                          semanticsLabel: 'Loading payment settings',
+                        ))
+                      else if (_loadFailed) ...[
+                        const NoteBanner(
+                          text: 'Could not load payment settings.',
                           type: NoteType.error,
                         ),
-                      ],
-                      const SizedBox(height: 16),
-                      Text('Payment method', style: theme.textTheme.titleMedium),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final (index, method) in _methods.indexed)
-                            Pill(
-                              label: method.name,
-                              selected: index == _methodIndex,
-                              onTap: _paying ? null : () => _onMethodChanged(index),
-                            ),
+                        TextButton(onPressed: _load, child: const Text('Try again')),
+                      ] else if (bill == null || method == null)
+                        const NoteBanner(
+                          text: 'No active payment methods are configured.',
+                          type: NoteType.warning,
+                        )
+                      else ...[
+                        if (_error case final message?) ...[
+                          NoteBanner(text: message, type: NoteType.error),
+                          const SizedBox(height: 12),
+                        ] else if (!_order.isActive) ...[
+                          const NoteBanner(text: 'This order is already closed.', type: NoteType.warning),
+                          const SizedBox(height: 12),
                         ],
-                      ),
-                      const SizedBox(height: 12),
-                      if (_isCash) ...[
+                        InfoCard(
+                          color: scheme.primaryContainer,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Amount due', style: TextStyle(color: scheme.onPrimaryContainer)),
+                              Text(
+                                rs(bill.total),
+                                style: theme.textTheme.headlineSmall?.copyWith(
+                                  color: scheme.onPrimaryContainer,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        InfoCard(
+                          child: Column(
+                            children: [
+                              AmountRow('Subtotal', rs(bill.subtotal)),
+                              if (bill.discount > 0) AmountRow('Discount', '- ${rs(bill.discount)}'),
+                              if (bill.serviceCharge > 0)
+                                AmountRow('Service charge', rs(bill.serviceCharge)),
+                              AmountRow(
+                                'Tax · ${_pct(bill.taxPercent)}% (${method.name})',
+                                rs(bill.tax),
+                              ),
+                              const Divider(),
+                              AmountRow('Total', rs(bill.total), bold: true),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ];
+                    final inputs = <Widget>[
+                      if (ready) ...[
                         TextFormField(
-                          key: const ValueKey('cash-received'),
-                          controller: _cashCtrl,
+                          controller: _discountCtrl,
                           readOnly: _paying,
                           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'Cash received'),
-                          onChanged: (_) => setState(() => _cashEdited = true),
+                          decoration: const InputDecoration(
+                            labelText: 'Discount (Rs)',
+                            hintText: '0',
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
+                          ),
+                          onChanged: (_) => setState(() => _preset = null),
                         ),
                         const SizedBox(height: 8),
-                        if (cash == null)
-                          const NoteBanner(text: 'Enter the cash received.', type: NoteType.warning)
-                        else if (cash < bill.total)
-                          NoteBanner(
-                            text: 'Cash still due: ${rs(bill.total - cash)}',
-                            type: NoteType.warning,
-                          )
-                        else
-                          InfoCard(child: AmountRow('Change to return', rs(cash - bill.total))),
-                      ] else
-                        TextFormField(
-                          key: ValueKey(method.id),
-                          controller: _refCtrl,
-                          readOnly: _paying,
-                          decoration: InputDecoration(
-                            labelText: '${method.name} reference',
-                            helperText: 'Enter the reference from the payment terminal or receipt.',
-                            helperMaxLines: 3,
-                          ),
-                          onChanged: (_) => setState(() {}),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            Pill(
+                              label: 'No discount',
+                              selected: _preset == null && discount == 0,
+                              onTap: _paying ? null : () => _applyDiscount(null, 0),
+                            ),
+                            for (final percent in [5, 10, 15])
+                              Pill(
+                                label: '$percent% off',
+                                selected: _preset == '$percent%',
+                                onTap: _paying ? null : () => _applyDiscount(
+                                  '$percent%', (_order.subtotal * percent / 100).roundToDouble(),
+                                ),
+                              ),
+                            Pill(
+                              label: 'Rs 100 off',
+                              selected: _preset == 'Rs 100',
+                              onTap: _paying ? null : () => _applyDiscount('Rs 100', 100),
+                            ),
+                          ],
                         ),
-                    ],
-                  ],
+                        if (discount == null || discount > _order.subtotal) ...[
+                          const SizedBox(height: 8),
+                          NoteBanner(
+                            text: discount == null
+                                ? 'Enter a valid discount.'
+                                : 'Discount subtotal se zyada nahi ho sakta',
+                            type: NoteType.error,
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Text('Payment method', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final (index, method) in _methods.indexed)
+                              Pill(
+                                label: method.name,
+                                selected: index == _methodIndex,
+                                onTap: _paying ? null : () => _onMethodChanged(index),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (_isCash) ...[
+                          TextFormField(
+                            key: const ValueKey('cash-received'),
+                            controller: _cashCtrl,
+                            readOnly: _paying,
+                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                            decoration: const InputDecoration(labelText: 'Cash received'),
+                            onChanged: (_) => setState(() => _cashEdited = true),
+                          ),
+                          const SizedBox(height: 8),
+                          if (cash == null)
+                            const NoteBanner(text: 'Enter the cash received.', type: NoteType.warning)
+                          else if (cash < bill.total)
+                            NoteBanner(
+                              text: 'Cash still due: ${rs(bill.total - cash)}',
+                              type: NoteType.warning,
+                            )
+                          else
+                            InfoCard(child: AmountRow('Change to return', rs(cash - bill.total))),
+                        ] else
+                          TextFormField(
+                            key: ValueKey(method.id),
+                            controller: _refCtrl,
+                            readOnly: _paying,
+                            decoration: InputDecoration(
+                              labelText: '${method.name} reference',
+                              helperText: 'Enter the reference from the payment terminal or receipt.',
+                              helperMaxLines: 3,
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                      ],
+                    ];
+                    // Phone on its side: bill on the left, payment entry on the right.
+                    if (ready && isLandscape(constraints)) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: ListView(padding: padding, children: summary)),
+                          Expanded(
+                            child: ListView(
+                              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                              padding: padding,
+                              children: inputs,
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    return ListView(
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: padding,
+                      children: [
+                        ...summary,
+                        if (ready) const SizedBox(height: 12),
+                        ...inputs,
+                      ],
+                    );
+                  },
                 ),
               ),
             ],

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/layout.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
@@ -138,8 +139,8 @@ class _ProductsScreenState extends State<ProductsScreen> {
         onTap: (i) => openManagerTab(context, i),
       ),
       body: SafeArea(
-        child: Column(
-          children: [
+        child: LayoutBuilder(builder: (context, constraints) {
+          final top = <Widget>[
             ScreenHeader(
               title: 'Manage menu',
               subtitle: '${_items.length} products · ${_categories.length} categories',
@@ -187,44 +188,61 @@ class _ProductsScreenState extends State<ProductsScreen> {
               selectedIndex: _categoryIndex,
               onChanged: (i) => setState(() => _categoryIndex = i),
             ),
-            Expanded(
-              child: _loadFailed
-                  ? Center(child: FilledButton(onPressed: _load, child: const Text('Retry loading products')))
-                  : _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : visible.isEmpty
-                      ? const SingleChildScrollView(
-                          child: EmptyHint(
-                            icon: Icons.fastfood,
-                            text: 'No matching products',
-                          ),
-                        )
-                      : ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            for (final it in visible)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 10),
-                                child: _ProductCard(
-                                  item: it,
-                                  category: _categoryName(it.categoryId),
-                                  onTap: () => _openForm(it),
-                                  onToggle: (v) => _toggleAvailable(it, v),
-                                  onDelete: () => _delete(it),
-                                ),
-                              ),
-                          ],
-                        ),
-            ),
-            Padding(
+          ];
+          final addButton = Padding(
               padding: const EdgeInsets.all(16),
               child: PrimaryButton(label: 'Add a product', onPressed: _loading || _loadFailed ? null : () => _openForm()),
-            ),
-          ],
-        ),
+            );
+          if (isLandscape(constraints)) {
+            // Too short for fixed controls around a list: scroll everything together.
+            return ListView(
+              children: [
+                ...top,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: _loadFailed || _loading || visible.isEmpty
+                      ? SizedBox(height: 120, child: _productList(visible))
+                      : Column(children: _productCards(visible)),
+                ),
+                addButton,
+              ],
+            );
+          }
+          return Column(
+            children: [
+              ...top,
+              Expanded(child: _productList(visible)),
+              addButton,
+            ],
+          );
+        }),
       ),
     );
   }
+
+  List<Widget> _productCards(List<MenuItem> visible) => [
+        for (final it in visible)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _ProductCard(
+              item: it,
+              category: _categoryName(it.categoryId),
+              onTap: () => _openForm(it),
+              onToggle: (v) => _toggleAvailable(it, v),
+              onDelete: () => _delete(it),
+            ),
+          ),
+      ];
+
+  Widget _productList(List<MenuItem> visible) => _loadFailed
+      ? Center(child: FilledButton(onPressed: _load, child: const Text('Retry loading products')))
+      : _loading
+          ? const Center(child: CircularProgressIndicator())
+          : visible.isEmpty
+              ? const SingleChildScrollView(
+                  child: EmptyHint(icon: Icons.fastfood, text: 'No matching products'),
+                )
+              : ListView(padding: const EdgeInsets.all(16), children: _productCards(visible));
 }
 
 class _ProductCard extends StatelessWidget {

@@ -15,6 +15,7 @@ import '../screens/kitchen/kitchen_queue_screen.dart';
 import '../screens/login_screen.dart';
 import '../screens/server_nav.dart';
 import 'sign_out_dialog.dart';
+import 'branding.dart';
 import 'ui_kit.dart';
 
 class AppDrawer extends StatelessWidget {
@@ -174,6 +175,10 @@ class AppDrawer extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+              child: CreditsLine(),
             ),
           ],
         ),
