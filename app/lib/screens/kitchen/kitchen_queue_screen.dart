@@ -98,7 +98,8 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
       _banner = null;
     });
     try {
-      await _repository.updateKitchenStatus(orderId, status);
+      final actor = context.read<OrderProvider>().loggedInStaff!;
+      await _repository.updateKitchenStatus(orderId, status, actorId: actor.id);
       if (!mounted) return;
       setState(() {
         _banner = switch (status) {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:provider/provider.dart';
+import 'package:punchit_app/data/firestore_pos_repository.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
@@ -94,6 +96,44 @@ void main() {
         expect(find.text('Mark ready'), findsOneWidget, reason: staff.role);
         await t.pumpWidget(const SizedBox());
       }
+    });
+  });
+
+  group('Repository', () {
+    const message = 'Sirf kitchen ya manager order ka status badal sakta hai';
+
+    for (final (name, make) in <(String, Future<PosRepository> Function())>[
+      ('Mock', () async => MockPosRepository(latency: Duration.zero)),
+      ('Firestore', () async {
+        final repo = FirestorePosRepository(FakeFirebaseFirestore(), allowDemoData: true);
+        await repo.start();
+        return repo;
+      }),
+    ]) {
+      test('$name: server ka status change reject, kitchen aur manager allow', () async {
+        final repo = await make();
+        await expectLater(
+          repo.updateKitchenStatus(999, KitchenStatus.ready, actorId: 1), // S101
+          throwsA(isA<PosRuleException>().having((e) => e.message, 'message', message)),
+        );
+        expect((await repo.getOrders()).firstWhere((o) => o.id == 999).kitchenStatus,
+            KitchenStatus.preparing);
+
+        await repo.updateKitchenStatus(999, KitchenStatus.ready, actorId: 4); // K101
+        await repo.updateKitchenStatus(999, KitchenStatus.served, actorId: 5); // M201
+        expect((await repo.getOrders()).firstWhere((o) => o.id == 999).kitchenStatus,
+            KitchenStatus.served);
+      });
+    }
+
+    test('Inactive kitchen staff bhi status nahi badal sakta', () async {
+      final repo = MockPosRepository(latency: Duration.zero);
+      await repo.saveStaff(const Staff(
+          id: 4, employeeCode: 'K101', name: 'Bilal', role: StaffRoles.kitchen, isActive: false));
+      await expectLater(
+        repo.updateKitchenStatus(999, KitchenStatus.ready, actorId: 4),
+        throwsA(isA<PosRuleException>()),
+      );
     });
   });
 }

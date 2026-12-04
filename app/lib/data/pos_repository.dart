@@ -44,7 +44,8 @@ abstract class PosRepository {
 
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false});
 
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status);
+  /// [actorId] is the logged-in staff member; only kitchen staff and admins may do this.
+  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId});
 
   Future<PlacedOrder> payOrder({
     required int orderId,

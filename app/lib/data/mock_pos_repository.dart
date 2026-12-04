@@ -471,8 +471,11 @@ class MockPosRepository implements PosRepository {
   }
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status) async {
+  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId}) async {
     await Future.delayed(_delay);
+    final actor = _staff.where((s) => s.id == actorId).firstOrNull;
+    _require(actor != null && actor.isActive && actor.canRunKitchen,
+        'Sirf kitchen ya manager order ka status badal sakta hai');
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
     _require(o != null, 'Order nahi mila');
     _require(o!.isActive, 'Order #$orderId band ho chuka hai');
