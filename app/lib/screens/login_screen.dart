@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
+import '../core/layout.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
@@ -110,18 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final roomForBranding = constraints.maxHeight >= 700;
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: ListView(
-                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    AppDimensions.screenPadding,
-                    roomForBranding ? 88 : 24,
-                    AppDimensions.screenPadding,
-                    24,
-                  ),
-                  children: [
+            final branding = <Widget>[
                     Text(
                       'punchit.',
                       style: TextStyle(
@@ -131,7 +121,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     Text('Your restaurant. In sync.', style: secondaryText),
-                    SizedBox(height: roomForBranding ? 60 : 24),
+            ];
+            final form = <Widget>[
                     Semantics(
                       header: true,
                       child: const Text(
@@ -205,6 +196,46 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 12),
                       const NoteBanner(text: 'Demo mode · Offline', type: NoteType.warning),
                     ],
+            ];
+            if (isLandscape(constraints)) {
+              // Phone on its side: branding left, form right so the fields stay on screen.
+              return Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: branding,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.all(AppDimensions.screenPadding),
+                      children: form,
+                    ),
+                  ),
+                ],
+              );
+            }
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(
+                    AppDimensions.screenPadding,
+                    roomForBranding ? 88 : 24,
+                    AppDimensions.screenPadding,
+                    24,
+                  ),
+                  children: [
+                    ...branding,
+                    SizedBox(height: roomForBranding ? 60 : 24),
+                    ...form,
                   ],
                 ),
               ),
