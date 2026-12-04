@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,6 +40,23 @@ void main() {
     expect(doc.data()?['json'], isA<String>());
     expect(await kitchen.login('S101', '1234'), isNotNull);
     expect(server.syncsAcrossDevices, isTrue);
+  });
+
+  test('Maujood data par demo data dobara nahi likha jata', () async {
+    final id = await server.placeOrder(
+      type: OrderType.takeaway,
+      serverId: 1,
+      customerName: 'Usman',
+      items: [await fries(server)],
+    );
+    final before = (await db.doc('punchit/state').get()).data()?['json'];
+
+    final phone = FirestorePosRepository(db, allowDemoData: true);
+    addTearDown(phone.dispose);
+    await phone.start();
+
+    expect((await db.doc('punchit/state').get()).data()?['json'], before);
+    expect((await phone.getOrders()).any((o) => o.id == id), isTrue);
   });
 
   test('Ek phone ka order doosre phone par khud aa jata hai', () async {
@@ -191,7 +209,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Workspace unavailable'), findsOneWidget);
-        expect(find.textContaining('Internal initialization detail'), findsNothing);
+        // Tests run in debug mode, where the raw error is shown; release keeps only the generic message.
+        expect(find.textContaining('Internal initialization detail'), kDebugMode ? findsOneWidget : findsNothing);
         expect(find.text('Sign in'), findsNothing);
         final retryButton = find.widgetWithText(FilledButton, 'Try again');
         expect(tester.getSize(retryButton).height, greaterThanOrEqualTo(48));

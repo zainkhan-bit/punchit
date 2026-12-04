@@ -77,6 +77,29 @@ class OrderProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Updates cart prices to the current menu; the server prices the order the same way.
+  void syncPrices(List<MenuItem> menu) {
+    final byId = {for (final m in menu) m.id: m};
+    var changed = false;
+    for (var i = 0; i < cart.length; i++) {
+      final line = cart[i];
+      final item = byId[line.item.id];
+      if (item == null) continue;
+      final options = {for (final g in item.modifierGroups) for (final o in g.options) o.id: o};
+      final updated = CartItem(
+        item: item,
+        modifiers: [for (final m in line.modifiers) options[m.id] ?? m],
+        quantity: line.quantity,
+        note: line.note,
+      );
+      if (updated.unitTotal != line.unitTotal) {
+        cart[i] = updated;
+        changed = true;
+      }
+    }
+    if (changed) notifyListeners();
+  }
+
   void changeQty(int index, int delta) {
     final c = cart[index];
     c.quantity += delta;

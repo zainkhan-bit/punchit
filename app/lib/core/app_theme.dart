@@ -224,8 +224,12 @@ class AppTheme {
   }
 }
 
+String countLabel(int n, String noun) => n == 1 ? '1 $noun' : '$n ${noun}s';
+
 String rs(double amount) {
-  final s = amount.toStringAsFixed(0);
+  final rounded = amount.round();
+  if (rounded < 0) return '-${rs(-rounded.toDouble())}';
+  final s = rounded.toString();
   final buf = StringBuffer();
   for (var i = 0; i < s.length; i++) {
     final fromEnd = s.length - i;

@@ -185,7 +185,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                               const AmountRow('No payments', '-'),
                             for (final e in _byMethod.entries)
                               AmountRow(
-                                '${e.key} · ${e.value.length} orders',
+                                '${e.key} · ${countLabel(e.value.length, 'order')}',
                                 rs(e.value.fold(0.0, (sum, o) => sum + o.total)),
                               ),
                             const Divider(height: 20),
