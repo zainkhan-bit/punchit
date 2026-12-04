@@ -30,21 +30,22 @@ Future<PosRepository> openRepository({
     return MockPosRepository(store: SharedPrefsStore(prefs));
   }
 
+  final clock = Stopwatch()..start();
   if (Firebase.apps.every((app) => app.name != '[DEFAULT]')) {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
-  debugPrint('Firebase init OK');
+  debugPrint('Firebase init OK ${clock.elapsedMilliseconds}ms');
   // firestore.rules allow only signed-in users; staff login stays on PIN.
   final auth = FirebaseAuth.instance;
   if (auth.currentUser == null) {
     await auth.signInAnonymously().timeout(const Duration(seconds: 10));
   }
-  debugPrint('Anonymous sign-in OK uid=${auth.currentUser?.uid}');
+  debugPrint('Anonymous sign-in OK ${clock.elapsedMilliseconds}ms uid=${auth.currentUser?.uid}');
   // Seeds demo data only when punchit/state is missing; existing data is kept.
   final repo = FirestorePosRepository(FirebaseFirestore.instance, allowDemoData: true);
   try {
     await repo.start().timeout(const Duration(seconds: 10));
-    debugPrint('Firestore start OK');
+    debugPrint('Firestore start OK ${clock.elapsedMilliseconds}ms');
     return repo;
   } catch (_) {
     await repo.dispose();
