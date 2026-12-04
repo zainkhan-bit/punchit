@@ -227,6 +227,14 @@ class HttpPosRepository implements PosRepository {
     }
   }
 
+  // shortcut: the Node backend has no add-on endpoint yet, so this stays on the local engine.
+  @override
+  Future<int> addItems(int orderId, List<CartItem> items, {required int actorId}) async {
+    final batch = await _fallbackEngine.addItems(orderId, items, actorId: actorId);
+    _notify();
+    return batch;
+  }
+
   @override
   Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) async {
     try {

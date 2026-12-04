@@ -24,6 +24,16 @@ String oldFormatJson() {
   return jsonEncode(json);
 }
 
+/// Demo workspace where order 999 is already cancelled.
+String cancelledJson() {
+  final json = jsonDecode(MockPosRepository(latency: Duration.zero).exportJson()) as Map<String, dynamic>;
+  (json['orders'] as List).firstWhere((o) => o['id'] == 999)['status'] = 'cancelled';
+  return jsonEncode(json);
+}
+
+Matcher rule(String message) =>
+    throwsA(isA<PosRuleException>().having((e) => e.message, 'message', message));
+
 /// Runs [body] against the mock and a Firestore repository (both start from [json]).
 void bothRepos(String name, Future<void> Function(PosRepository repo) body, {String? json}) {
   test('$name (mock)', () async {
@@ -98,5 +108,37 @@ void main() {
         throwsA(isA<PosRuleException>()),
       );
     });
+  });
+
+  group('Add-on', () {
+    bothRepos('Naya KOT sirf naye items ka, bill mein sab', (repo) async {
+      final before = (await orderOf(repo, 998)).subtotal;
+      final batch = await repo.addItems(998, [await line(repo, 'Fries', qty: 2)], actorId: 1);
+      expect(batch, 2);
+      final o = await orderOf(repo, 998);
+      expect(o.tickets.map((t) => (t.batch, t.status)),
+          [(1, KitchenStatus.ready), (2, KitchenStatus.pending)]);
+      expect(o.tickets.last.addedByName, 'Ali');
+      expect(o.linesOf(2).map((l) => '${l.quantity} ${l.item.name} #${l.lineId}'), ['2 Fries #3']);
+      expect(o.linesOf(1).length, 2);
+      expect(o.subtotal, before + 700);
+      expect(o.kitchenStatus, KitchenStatus.pending);
+      expect(await repo.addItems(998, [await line(repo, 'Soft Drink')], actorId: 5), 3);
+    });
+
+    bothRepos('Kitchen add-on nahi bhej sakti', (repo) async {
+      await expectLater(repo.addItems(998, [await line(repo, 'Fries')], actorId: 4),
+          rule('Sirf server, manager ya owner add-on bhej sakta hai'));
+    });
+
+    bothRepos('Paid order pe add-on reject', (repo) async {
+      await expectLater(repo.addItems(996, [await line(repo, 'Fries')], actorId: 1),
+          rule('Order #996 ki payment ho chuki hai, add-on nahi lag sakta'));
+    });
+
+    bothRepos('Cancelled order pe add-on reject', (repo) async {
+      await expectLater(repo.addItems(999, [await line(repo, 'Fries')], actorId: 1),
+          rule('Order #999 cancel ho chuka hai'));
+    }, json: cancelledJson());
   });
 }

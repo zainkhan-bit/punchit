@@ -40,6 +40,10 @@ abstract class PosRepository {
     required List<CartItem> items,
   });
 
+  /// Sends more items on an active order as a new KOT; returns its batch number.
+  /// [actorId] must be an active server, manager or owner.
+  Future<int> addItems(int orderId, List<CartItem> items, {required int actorId});
+
   Future<AppSettings> getSettings();
 
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false});

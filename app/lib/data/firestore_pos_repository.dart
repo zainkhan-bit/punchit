@@ -190,6 +190,10 @@ class FirestorePosRepository implements PosRepository {
           ));
 
   @override
+  Future<int> addItems(int orderId, List<CartItem> items, {required int actorId}) =>
+      _write((e) => e.addItems(orderId, items, actorId: actorId));
+
+  @override
   Future<AppSettings> getSettings() => _engine.getSettings();
 
   @override
