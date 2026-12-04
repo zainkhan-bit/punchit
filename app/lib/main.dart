@@ -155,6 +155,13 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
   }
 }
 
+/// The centered phone/desktop frame is only for web and desktop windows.
+bool get usesDeviceFrame =>
+    kIsWeb ||
+    defaultTargetPlatform == TargetPlatform.windows ||
+    defaultTargetPlatform == TargetPlatform.macOS ||
+    defaultTargetPlatform == TargetPlatform.linux;
+
 /// Root application widget configuring Theme, Navigation & Responsive Multi-Device Frame.
 class PunchItApp extends StatelessWidget {
   const PunchItApp({
@@ -176,57 +183,39 @@ class PunchItApp extends StatelessWidget {
       themeMode: themeMode,
       builder: (context, child) {
         final media = MediaQuery.of(context);
-        // Adaptive desktop multi-pane container when screen is wide, retaining phone frame for compact viewports
-        if (media.size.width > 900) {
-          return Container(
-            color: const Color(0xFF0D1411),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1400, maxHeight: 1000),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black38,
-                        blurRadius: 32,
-                        spreadRadius: 8,
-                      ),
-                    ],
+        // Phones and tablets always use the whole screen, in both orientations.
+        if (!usesDeviceFrame) return child!;
+        final desktop = media.size.width > 900;
+        if (!desktop && media.size.width <= 500) return child!;
+        return Container(
+          color: const Color(0xFF0D1411),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: desktop
+                  ? const BoxConstraints(maxWidth: 1400, maxHeight: 1000)
+                  : const BoxConstraints(maxWidth: 480, maxHeight: 920),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  borderRadius: BorderRadius.circular(desktop ? 16 : 24),
+                  boxShadow: [
+                    desktop
+                        ? const BoxShadow(color: Colors.black38, blurRadius: 32, spreadRadius: 8)
+                        : const BoxShadow(color: Colors.black54, blurRadius: 24, spreadRadius: 4),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                // Screens inside the frame must see the frame's size, not the window's.
+                child: LayoutBuilder(
+                  builder: (context, box) => MediaQuery(
+                    data: media.copyWith(size: box.biggest),
+                    child: child!,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: child,
                 ),
               ),
             ),
-          );
-        } else if (media.size.width > 500) {
-          return Container(
-            color: const Color(0xFF0D1411),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480, maxHeight: 920),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black54,
-                        blurRadius: 24,
-                        spreadRadius: 4,
-                      ),
-                    ],
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: child,
-                ),
-              ),
-            ),
-          );
-        }
-        return child!;
+          ),
+        );
       },
       home: home,
     );
