@@ -39,7 +39,18 @@ class FirestorePosRepository implements PosRepository {
     final options = GetOptions(
       source: _allowDemoData ? Source.serverAndCache : Source.server,
     );
-    var state = await _doc.get(options);
+    // The app's own workspace opens from the device cache when it has one; the
+    // listener below then brings the server copy.
+    DocumentSnapshot<Map<String, dynamic>>? cached;
+    if (_allowDemoData) {
+      try {
+        cached = await _doc.get(const GetOptions(source: Source.cache));
+      } on FirebaseException {
+        // Nothing cached yet (first launch): read from the server.
+      }
+    }
+    final cachedJson = cached?.data()?['json'];
+    var state = cachedJson is String && cachedJson.trim().isNotEmpty ? cached! : await _doc.get(options);
     if (_disposed) return;
 
     if (_allowDemoData && state.data()?['json'] == null) {

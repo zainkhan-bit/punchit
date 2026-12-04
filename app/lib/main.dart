@@ -35,9 +35,14 @@ Future<PosRepository> openRepository({
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
   debugPrint('Firebase init OK ${clock.elapsedMilliseconds}ms');
+  // Keep the workspace on the device so the next launch can show it before the network answers.
+  FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
   // firestore.rules allow only signed-in users; staff login stays on PIN.
   final auth = FirebaseAuth.instance;
-  if (auth.currentUser == null) {
+  // currentUser is null until the saved session is restored; wait for it, or every launch makes a new user.
+  final saved = auth.currentUser ??
+      await auth.authStateChanges().first.timeout(const Duration(seconds: 5), onTimeout: () => null);
+  if (saved == null) {
     await auth.signInAnonymously().timeout(const Duration(seconds: 10));
   }
   debugPrint('Anonymous sign-in OK ${clock.elapsedMilliseconds}ms uid=${auth.currentUser?.uid}');
