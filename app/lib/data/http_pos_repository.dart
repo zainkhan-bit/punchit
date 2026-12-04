@@ -228,12 +228,13 @@ class HttpPosRepository implements PosRepository {
   }
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId}) async {
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) async {
     try {
-      await _put('/orders/$orderId/kitchen-status', {'status': status.name, 'staff_id': actorId});
+      await _put('/orders/$orderId/kitchen-status',
+          {'status': status.name, 'batch': batch, 'staff_id': actorId});
       _notify();
     } catch (e) {
-      await _fallbackEngine.updateKitchenStatus(orderId, status, actorId: actorId);
+      await _fallbackEngine.updateKitchenStatus(orderId, batch, status, actorId: actorId);
       _notify();
     }
   }

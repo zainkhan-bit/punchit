@@ -130,14 +130,14 @@ void main() {
       test('$name: server ka status change reject, kitchen aur manager allow', () async {
         final repo = await make();
         await expectLater(
-          repo.updateKitchenStatus(999, KitchenStatus.ready, actorId: 1), // S101
+          repo.updateKitchenStatus(999, 1, KitchenStatus.ready, actorId: 1), // S101
           throwsA(isA<PosRuleException>().having((e) => e.message, 'message', message)),
         );
         expect((await repo.getOrders()).firstWhere((o) => o.id == 999).kitchenStatus,
             KitchenStatus.preparing);
 
-        await repo.updateKitchenStatus(999, KitchenStatus.ready, actorId: 4); // K101
-        await repo.updateKitchenStatus(999, KitchenStatus.served, actorId: 5); // M201
+        await repo.updateKitchenStatus(999, 1, KitchenStatus.ready, actorId: 4); // K101
+        await repo.updateKitchenStatus(999, 1, KitchenStatus.served, actorId: 5); // M201
         expect((await repo.getOrders()).firstWhere((o) => o.id == 999).kitchenStatus,
             KitchenStatus.served);
       });
@@ -148,7 +148,7 @@ void main() {
       await repo.saveStaff(const Staff(
           id: 4, employeeCode: 'K101', name: 'Bilal', role: StaffRoles.kitchen, isActive: false));
       await expectLater(
-        repo.updateKitchenStatus(999, KitchenStatus.ready, actorId: 4),
+        repo.updateKitchenStatus(999, 1, KitchenStatus.ready, actorId: 4),
         throwsA(isA<PosRuleException>()),
       );
     });

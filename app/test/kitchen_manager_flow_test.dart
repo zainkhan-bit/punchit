@@ -93,7 +93,7 @@ void main() {
       await server.payOrder(orderId: id, method: cash, amountReceived: 1000);
       await propagate();
       await expectLater(
-        owner.updateKitchenStatus(id, KitchenStatus.ready, actorId: 6), // O301
+        owner.updateKitchenStatus(id, 1, KitchenStatus.ready, actorId: 6), // O301
         rule('Order #$id band ho chuka hai'),
       );
     });

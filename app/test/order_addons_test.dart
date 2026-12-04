@@ -82,4 +82,21 @@ void main() {
       expect(o.items.map((l) => l.lineId), [1, 2]);
     });
   });
+
+  group('Ticket status', () {
+    bothRepos('Kitchen status ticket pe lagta hai', (repo) async {
+      await repo.updateKitchenStatus(999, 1, KitchenStatus.ready, actorId: 4);
+      final o = await orderOf(repo, 999);
+      expect(o.tickets.single.status, KitchenStatus.ready);
+      expect(o.kitchenStatus, KitchenStatus.ready);
+      await expectLater(
+        repo.updateKitchenStatus(999, 2, KitchenStatus.ready, actorId: 4),
+        throwsA(isA<PosRuleException>().having((e) => e.message, 'message', 'KOT #2 nahi mila')),
+      );
+      await expectLater(
+        repo.updateKitchenStatus(999, 1, KitchenStatus.served, actorId: 1),
+        throwsA(isA<PosRuleException>()),
+      );
+    });
+  });
 }

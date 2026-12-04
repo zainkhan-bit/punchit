@@ -44,8 +44,10 @@ abstract class PosRepository {
 
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false});
 
-  /// [actorId] is the logged-in staff member; only kitchen staff and admins may do this.
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId});
+  /// Moves one KOT ([batch]) of the order. [actorId] is the logged-in staff member;
+  /// only kitchen staff and admins may do this. Setting a cancelled order's ticket
+  /// to served dismisses it from the kitchen.
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId});
 
   Future<PlacedOrder> payOrder({
     required int orderId,

@@ -71,7 +71,7 @@ class _KitchenRepository extends MockPosRepository {
   }
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus next, {required int actorId}) async {
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus next, {required int actorId}) async {
     writes++;
     await response?.future;
     status = next;

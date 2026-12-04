@@ -197,8 +197,8 @@ class FirestorePosRepository implements PosRepository {
       _engine.getOrders(activeOnly: activeOnly);
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId}) =>
-      _write((e) => e.updateKitchenStatus(orderId, status, actorId: actorId));
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) =>
+      _write((e) => e.updateKitchenStatus(orderId, batch, status, actorId: actorId));
 
   @override
   Future<PlacedOrder> payOrder({
