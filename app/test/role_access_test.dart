@@ -1,14 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:provider/provider.dart';
 import 'package:punchit_app/data/firestore_pos_repository.dart';
+import 'package:punchit_app/data/local_store.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/providers/order_provider.dart';
 import 'package:punchit_app/screens/admin/admin_home_screen.dart';
+import 'package:punchit_app/screens/admin/staff_screen.dart';
 import 'package:punchit_app/screens/admin/super_admin_screen.dart';
 import 'package:punchit_app/screens/kitchen/kitchen_queue_screen.dart';
 
@@ -180,6 +184,76 @@ void main() {
     testWidgets('Owner SuperAdminScreen direct khole to access nahi', (t) async {
       await open(t, owner, const SuperAdminScreen());
       expect(find.text('This dashboard requires Super Admin access.'), findsOneWidget);
+    });
+  });
+
+  group('Staff roles', () {
+    const assignable = [StaffRoles.server, StaffRoles.kitchen, StaffRoles.manager, StaffRoles.owner];
+    const owner = Staff(id: 6, employeeCode: 'O301', name: 'Owner', role: StaffRoles.owner);
+
+    // Demo workspace where Hamza (S102) still has an old, unsupported role.
+    MockPosRepository withCashier() {
+      final json = jsonDecode(MockPosRepository(latency: Duration.zero).exportJson()) as Map<String, dynamic>;
+      for (final s in json['staff'] as List) {
+        if (s['employee_code'] == 'S102') s['role'] = StaffRoles.cashier;
+      }
+      return MockPosRepository(latency: Duration.zero, store: MemoryStore(jsonEncode(json)));
+    }
+
+    Future<DropdownButton<String>> openForm(WidgetTester t, PosRepository repo, String tapOn) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          Provider<PosRepository>.value(value: repo),
+          ChangeNotifierProvider(create: (_) => OrderProvider()..login(owner)),
+        ],
+        child: const MaterialApp(home: StaffScreen()),
+      ));
+      await t.pumpAndSettle();
+      final target = find.text(tapOn).first;
+      await t.scrollUntilVisible(target, 200, scrollable: find.byType(Scrollable).first);
+      await t.tap(target);
+      await t.pumpAndSettle();
+      return t.widget<DropdownButton<String>>(find.byType(DropdownButton<String>));
+    }
+
+    testWidgets('Naye staff ke role dropdown mein sirf 4 roles', (t) async {
+      final dropdown = await openForm(t, MockPosRepository(latency: Duration.zero), 'Add staff member');
+      expect(dropdown.items!.map((i) => i.value), assignable);
+      expect(dropdown.items!.every((i) => i.enabled), isTrue);
+    });
+
+    testWidgets('Purana role dikhe lekin naya assign na ho sake', (t) async {
+      final dropdown = await openForm(t, withCashier(), 'Hamza');
+      expect(dropdown.value, StaffRoles.cashier);
+      final enabled = dropdown.items!.where((i) => i.enabled).map((i) => i.value);
+      expect(enabled, assignable);
+      expect(dropdown.items!.firstWhere((i) => i.value == StaffRoles.cashier).enabled, isFalse);
+    });
+
+    test('Repository: naya unsupported role assign nahi hota', () async {
+      final repo = MockPosRepository(latency: Duration.zero);
+      await expectLater(
+        repo.saveStaff(const Staff(id: 0, employeeCode: 'C1', name: 'Cash', role: StaffRoles.cashier),
+            newPin: '1111'),
+        throwsA(isA<PosRuleException>()),
+      );
+      // Unchanged old role can still be saved (e.g. rename).
+      final hamza = (await withCashier().getAllStaff()).firstWhere((s) => s.employeeCode == 'S102');
+      final repo2 = withCashier();
+      await repo2.saveStaff(Staff(id: hamza.id, employeeCode: 'S102', name: 'Hamza K', role: hamza.role));
+    });
+
+    testWidgets('Unsupported role ka login reject', (t) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(phone(withCashier()));
+      await login(t, 'S102');
+      expect(find.text('Is role ka access abhi available nahi'), findsOneWidget);
+      expect(find.text('Hello, Hamza'), findsNothing);
     });
   });
 }

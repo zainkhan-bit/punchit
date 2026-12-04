@@ -266,10 +266,15 @@ class _StaffDialogState extends State<_StaffDialog> {
                   initialValue: _role,
                   isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Role'),
-                  items: StaffRoles.all
-                      .map((r) => DropdownMenuItem(
-                          value: r, child: Text(StaffRoles.label(r))))
-                      .toList(),
+                  // An older role stays visible but cannot be picked again.
+                  items: [
+                    for (final r in {...StaffRoles.assignable, _role})
+                      DropdownMenuItem(
+                        value: r,
+                        enabled: StaffRoles.assignable.contains(r),
+                        child: Text(StaffRoles.label(r)),
+                      ),
+                  ],
                   onChanged:
                       isMe ? null : (v) => setState(() => _role = v ?? _role),
                 ),

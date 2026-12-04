@@ -18,6 +18,11 @@ class StaffRoles {
   static const inventoryManager = 'inventory_manager';
   static const accountant = 'accountant';
 
+  /// Roles that can be assigned now; the others stay only for older records.
+  static const assignable = [server, kitchen, manager, owner];
+
+  static bool canSignIn(String role) => assignable.contains(role) || role == superAdmin;
+
   static const all = [
     superAdmin,
     owner,

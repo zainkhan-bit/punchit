@@ -62,6 +62,13 @@ class _LoginScreenState extends State<LoginScreen> {
     final Staff? staff;
     try {
       staff = await repository.login(code, pin);
+    } on PosRuleException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = e.message;
+      });
+      return;
     } catch (_) {
       if (!mounted) return;
       setState(() {
