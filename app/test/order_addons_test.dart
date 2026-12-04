@@ -1,12 +1,16 @@
 import 'dart:convert';
 
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:punchit_app/data/firestore_pos_repository.dart';
 import 'package:punchit_app/data/local_store.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
+import 'package:punchit_app/widgets/ui_kit.dart';
+
+import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText;
 
 /// Demo workspace JSON in the format saved before KOT batches existed.
 String oldFormatJson() {
@@ -140,5 +144,51 @@ void main() {
       await expectLater(repo.addItems(999, [await line(repo, 'Fries')], actorId: 1),
           rule('Order #999 cancel ho chuka hai'));
     }, json: cancelledJson());
+  });
+
+  group('Add-on UI', () {
+    void tallPhone(WidgetTester t) {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+    }
+
+    Finder card(String text) =>
+        find.ancestor(of: find.text(text), matching: find.byType(InfoCard)).first;
+
+    testWidgets('Server add-on bhejta hai, kitchen ko sirf naye items', (t) async {
+      tallPhone(t);
+      final db = FakeFirebaseFirestore();
+      final server = FirestorePosRepository(db, allowDemoData: true);
+      final kitchen = FirestorePosRepository(db, allowDemoData: true);
+      await t.runAsync(server.start);
+      await t.runAsync(kitchen.start);
+      addTearDown(server.dispose);
+      addTearDown(kitchen.dispose);
+
+      await t.pumpWidget(phone(server));
+      await login(t, 'S101');
+      await tap(t, find.textContaining('#998'));
+      expect(find.text('Order #998'), findsOneWidget);
+      await tapText(t, 'Add items');
+      expect(find.text('Add-on · Order #998'), findsOneWidget);
+      await quickAdd(t, 'Fries');
+      await tap(t, find.textContaining('View order'));
+      await tapText(t, 'Send add-on');
+      expect(find.text('Add-on #2 sent to kitchen'), findsOneWidget);
+
+      final order = (await t.runAsync(() => orderOf(server, 998)))!;
+      expect(order.linesOf(2).single.item.name, 'Fries');
+      expect(order.subtotal, 1450 + 2 * 150 + 350);
+
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await t.pumpWidget(phone(kitchen));
+      await login(t, 'K101');
+      final addOn = card('ADD-ON #2 · Table 2');
+      expect(find.descendant(of: addOn, matching: find.text('1 × Fries')), findsOneWidget);
+      expect(find.descendant(of: addOn, matching: find.textContaining('Pizza')), findsNothing);
+      expect(find.descendant(of: addOn, matching: find.textContaining('Ali')), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    });
   });
 }

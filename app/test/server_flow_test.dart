@@ -152,6 +152,7 @@ void main() {
     await t.pumpWidget(phone(server));
     await login(t, 'S101');
     await tap(t, find.textContaining('#${order.id}'));
+    await tapText(t, 'Collect payment');
     final cashBill = BillCalculator.calculate(
       subtotal: subtotal,
       method: methods.firstWhere((m) => m.name == 'Cash'),
@@ -215,6 +216,7 @@ void main() {
     await t.pumpWidget(phone(server));
     await login(t, 'S101');
     await tap(t, find.textContaining('#${order.id}'));
+    await tapText(t, 'Collect payment');
     await tapText(t, 'Card');
     final pay = find.widgetWithText(FilledButton, 'Record Card payment');
     expect(t.widget<FilledButton>(pay).onPressed, isNull);
@@ -303,6 +305,7 @@ void main() {
       await t.pumpWidget(phone(server));
       await login(t, 'S101');
       await tap(t, find.textContaining('#${order.id}'));
+      await tapText(t, 'Collect payment');
       final cashField = find.byKey(const ValueKey('cash-received'));
       await t.scrollUntilVisible(cashField, 200,
           scrollable: find
@@ -422,6 +425,7 @@ void main() {
       await t.pumpWidget(phone(server));
       await login(t, 'S101');
       await tap(t, find.textContaining('#$id'));
+      await tapText(t, 'Collect payment');
       await tapText(t, 'Card');
       final ref = find.widgetWithText(TextField, 'Card reference');
       await t.scrollUntilVisible(ref, 200,

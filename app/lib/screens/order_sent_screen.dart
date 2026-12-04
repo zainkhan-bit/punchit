@@ -13,10 +13,14 @@ class OrderSentScreen extends StatefulWidget {
   final int orderId;
   final OrderType type;
 
+  /// Set when an add-on KOT was sent rather than a new order.
+  final int? addOnBatch;
+
   const OrderSentScreen({
     super.key,
     required this.orderId,
     required this.type,
+    this.addOnBatch,
   });
 
   @override
@@ -55,7 +59,9 @@ class _OrderSentScreenState extends State<OrderSentScreen> {
           children: [
             ScreenHeader(
               title: 'Order #${widget.orderId}',
-              subtitle: 'Sent to kitchen',
+              subtitle: widget.addOnBatch == null
+                  ? 'Sent to kitchen'
+                  : 'Add-on #${widget.addOnBatch} sent to kitchen',
               onBack: () => openServerTab(context, 0),
             ),
             Expanded(

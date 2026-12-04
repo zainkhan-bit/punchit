@@ -8,7 +8,7 @@ import '../providers/order_provider.dart';
 import '../widgets/motion.dart';
 import '../widgets/order_card.dart';
 import '../widgets/ui_kit.dart';
-import 'collect_payment_screen.dart';
+import 'order_detail_screen.dart';
 import 'server_nav.dart';
 
 class YourOrdersScreen extends StatefulWidget {
@@ -23,7 +23,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   int _tab = 0;
   bool _loading = true;
   bool _loadFailed = false;
-  bool _openingPayment = false;
+  bool _opening = false;
   int _revision = 0;
   late final PosRepository _repository;
 
@@ -63,14 +63,14 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
     }
   }
 
-  Future<void> _collect(PlacedOrder order) async {
-    if (_openingPayment || !order.isActive) return;
-    _openingPayment = true;
+  Future<void> _open(PlacedOrder order) async {
+    if (_opening) return;
+    _opening = true;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CollectPaymentScreen(order: order),
+      builder: (_) => OrderDetailScreen(orderId: order.id),
     ));
     if (!mounted) return;
-    _openingPayment = false;
+    _opening = false;
     _load();
   }
 
@@ -134,7 +134,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                           padding: const EdgeInsets.only(bottom: 10),
                           child: OrderCard(
                             order: order,
-                            onTap: showingActive && !_loadFailed ? () => _collect(order) : null,
+                            onTap: _loadFailed ? null : () => _open(order),
                           ),
                         ),
                   ],

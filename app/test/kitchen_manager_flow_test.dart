@@ -189,6 +189,7 @@ void main() {
           .firstWhere((o) => o.items.any((i) => i.item.name == 'Fries'))
           .id;
       await tap(t, find.textContaining('#$id'));
+      await tapText(t, 'Collect payment');
       await tapText(t, 'Card');
       expect(find.text(rs(newCard.total)), findsWidgets);
       expect(find.text('Tax · 10% (Card)'), findsOneWidget);

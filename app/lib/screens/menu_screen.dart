@@ -157,7 +157,12 @@ class _MenuScreenState extends State<MenuScreen> {
     final order = context.watch<OrderProvider>();
     final theme = Theme.of(context);
     final items = _visibleItems;
-    final title = order.isDineIn ? 'Dine-in · Table ${order.table?.tableNumber ?? '—'}' : 'Take an order';
+    final addOn = order.addOnTo;
+    final title = addOn != null
+        ? 'Add-on · Order #${addOn.id}'
+        : order.isDineIn
+            ? 'Dine-in · Table ${order.table?.tableNumber ?? '—'}'
+            : 'Take an order';
     final subtitle = order.isDineIn
         ? [order.hall?.name, order.server?.name].nonNulls.join(' · ')
         : (order.customerName.isEmpty ? 'Takeaway' : 'Takeaway · ${order.customerName}');
@@ -197,7 +202,7 @@ class _MenuScreenState extends State<MenuScreen> {
               ScreenHeader(
                 title: title,
                 subtitle: subtitle,
-                trailing: order.isDineIn
+                trailing: order.isDineIn && addOn == null
                     ? IconButton(
                         tooltip: 'Table badlo',
                         icon: const Icon(Icons.table_restaurant_outlined),

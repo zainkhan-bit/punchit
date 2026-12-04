@@ -155,6 +155,7 @@ void main() {
     await tapText(t, 'Send to kitchen');
     await tapText(t, 'View active orders');
     await tapText(t, '#1001 · Takeaway');
+    await tapText(t, 'Collect payment');
     expect(find.text('Rs 754'), findsWidgets);
     await t.enterText(find.widgetWithText(TextFormField, '0'), '50');
     await t.pumpAndSettle();

@@ -112,8 +112,11 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final repo = context.read<PosRepository>();
     final type = order.orderType;
     final server = order.server ?? order.loggedInStaff;
+    final addOn = order.addOnTo;
+    final actor = order.loggedInStaff;
     if (type == null || server == null || order.cart.isEmpty ||
-        (order.isDineIn && order.table == null)) {
+        (addOn != null && actor == null) ||
+        (addOn == null && order.isDineIn && order.table == null)) {
       setState(() => _error = 'Check the order items, table, and server before sending.');
       return;
     }
@@ -126,15 +129,21 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     });
 
     final int orderId;
+    int? batch;
     try {
-      orderId = await repo.placeOrder(
-        type: type,
-        tableId: order.table?.id,
-        serverId: server.id,
-        customerName: order.customerName.isEmpty ? null : order.customerName,
-        customerPhone: order.customerPhone.isEmpty ? null : order.customerPhone,
-        items: List.of(order.cart),
-      );
+      if (addOn != null) {
+        orderId = addOn.id;
+        batch = await repo.addItems(addOn.id, List.of(order.cart), actorId: actor!.id);
+      } else {
+        orderId = await repo.placeOrder(
+          type: type,
+          tableId: order.table?.id,
+          serverId: server.id,
+          customerName: order.customerName.isEmpty ? null : order.customerName,
+          customerPhone: order.customerPhone.isEmpty ? null : order.customerPhone,
+          items: List.of(order.cart),
+        );
+      }
     } on PosRuleException catch (e) {
       // Rejected by a rule (e.g. table taken on another phone): not saved, so no retry check.
       if (!mounted) return;
@@ -158,7 +167,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     order.resetOrder();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => OrderSentScreen(orderId: orderId, type: type),
+        builder: (_) => OrderSentScreen(orderId: orderId, type: type, addOnBatch: batch),
       ),
       ModalRoute.withName(OrderTypeScreen.routeName),
     );
@@ -168,7 +177,10 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   Widget build(BuildContext context) {
     final order = context.watch<OrderProvider>();
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final subtitle = order.isDineIn
+    final addOn = order.addOnTo;
+    final subtitle = addOn != null
+        ? 'Add-on · Order #${addOn.id}'
+        : order.isDineIn
         ? '${order.hall?.name ?? 'Dine-in'} · T${order.table?.tableNumber ?? '-'}'
         : 'Takeaway';
 
@@ -192,7 +204,11 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     Expanded(
                       flex: 2,
                       child: PrimaryButton(
-                        label: _submissionUnverified ? 'Review and retry' : 'Send to kitchen',
+                        label: _submissionUnverified
+                            ? 'Review and retry'
+                            : addOn != null
+                                ? 'Send add-on'
+                                : 'Send to kitchen',
                         loading: _sending,
                         onPressed: order.cart.isEmpty ? null : _sendToKitchen,
                       ),
@@ -209,7 +225,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                 subtitle: subtitle,
                 trailing: _sending
                     ? const SizedBox.shrink()
-                    : order.isDineIn
+                    : order.isDineIn && addOn == null
                         ? IconButton(
                             tooltip: 'Table badlo',
                             icon: const Icon(Icons.table_restaurant_outlined),
@@ -230,7 +246,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                       NoteBanner(text: message, type: NoteType.error),
                       const SizedBox(height: 12),
                     ],
-                    if (!order.isDineIn) ...[
+                    if (!order.isDineIn && addOn == null) ...[
                       TextFormField(
                         initialValue: order.customerName,
                         readOnly: _sending,
