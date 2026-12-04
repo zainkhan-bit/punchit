@@ -6,6 +6,7 @@ import '../core/layout.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
+import '../widgets/branding.dart';
 import '../widgets/ui_kit.dart';
 import 'admin/admin_home_screen.dart';
 import 'kitchen/kitchen_queue_screen.dart';
@@ -110,7 +111,7 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final roomForBranding = constraints.maxHeight >= 700;
+            const logo = [AppLogo(), SizedBox(height: 12)];
             final branding = <Widget>[
                     Text(
                       'punchit.',
@@ -196,6 +197,8 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 12),
                       const NoteBanner(text: 'Demo mode · Offline', type: NoteType.warning),
                     ],
+                    const SizedBox(height: 24),
+                    const CreditsLine(),
             ];
             if (isLandscape(constraints)) {
               // Phone on its side: branding left, form right so the fields stay on screen.
@@ -207,7 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: branding,
+                        children: [...logo, ...branding],
                       ),
                     ),
                   ),
@@ -228,13 +231,15 @@ class _LoginScreenState extends State<LoginScreen> {
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: EdgeInsets.fromLTRB(
                     AppDimensions.screenPadding,
-                    roomForBranding ? 88 : 24,
+                    24,
                     AppDimensions.screenPadding,
                     24,
                   ),
                   children: [
+                    // The logo sits where the old top padding was, so the form does not move down.
+                    ...logo,
                     ...branding,
-                    SizedBox(height: roomForBranding ? 60 : 24),
+                    const SizedBox(height: 24),
                     ...form,
                   ],
                 ),

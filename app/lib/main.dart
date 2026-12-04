@@ -14,6 +14,7 @@ import 'data/pos_repository.dart';
 import 'firebase_options.dart';
 import 'providers/order_provider.dart';
 import 'screens/login_screen.dart';
+import 'widgets/branding.dart';
 import 'widgets/ui_kit.dart';
 
 void main() {
@@ -104,8 +105,15 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
                       padding: const EdgeInsets.all(AppDimensions.screenPadding),
                       child: snapshot.connectionState != ConnectionState.done
                           ? const Center(
-                              child: CircularProgressIndicator(
-                                semanticsLabel: 'Connecting to your workspace',
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AppLogo(size: 96),
+                                  SizedBox(height: 24),
+                                  CircularProgressIndicator(
+                                    semanticsLabel: 'Connecting to your workspace',
+                                  ),
+                                ],
                               ),
                             )
                           : Column(
@@ -176,7 +184,7 @@ class PunchItApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PunchIt Fusion SaaS',
+      title: 'PunchIt',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

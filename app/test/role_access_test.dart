@@ -181,6 +181,9 @@ void main() {
       final card = find.text('Super Admin & SaaS Dashboard').evaluate().isNotEmpty;
       t.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
       await t.pumpAndSettle();
+      // The platform link is the last drawer item; scroll down so the lazy list builds it.
+      await t.drag(find.descendant(of: find.byType(Drawer), matching: find.byType(ListView)), const Offset(0, -2000));
+      await t.pumpAndSettle();
       final drawer = find.text('Super Admin Portal').evaluate().isNotEmpty;
       expect(card, drawer, reason: 'card and drawer should agree');
       await t.pumpWidget(const SizedBox());
