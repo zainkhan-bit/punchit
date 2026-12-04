@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_theme.dart';
+import '../core/layout.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
@@ -167,7 +168,9 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _build);
+
+  Widget _build(BuildContext context, BoxConstraints constraints) {
     final order = context.watch<OrderProvider>();
     final theme = Theme.of(context);
     final items = _visibleItems;
@@ -181,7 +184,9 @@ class _MenuScreenState extends State<MenuScreen> {
         ? [order.hall?.name, order.server?.name].nonNulls.join(' · ')
         : (order.customerName.isEmpty ? 'Takeaway' : 'Takeaway · ${order.customerName}');
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final wide = isWide(constraints);
+    // Product cards per row in the space left next to the side panel.
+    final columns = columnsFor(constraints.maxWidth - (wide ? 360 : 0), minWidth: 280);
     final viewOrder = PrimaryButton(
       label: order.cart.isEmpty
           ? 'View order'
@@ -212,7 +217,8 @@ class _MenuScreenState extends State<MenuScreen> {
                       _CartPanel(
                         order: order,
                         open: _cartOpen,
-                        maxListHeight: MediaQuery.sizeOf(context).height * 0.4,
+                        maxListHeight:
+                            constraints.maxHeight * (isLandscape(constraints) ? 0.25 : 0.4),
                         onToggle: () => setState(() => _cartOpen = !_cartOpen),
                         onEdit: _editLine,
                       ),
@@ -226,7 +232,7 @@ class _MenuScreenState extends State<MenuScreen> {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _menuBody(order, items, title, subtitle, section, theme)),
+                  Expanded(child: _menuBody(order, items, title, subtitle, section, theme, columns)),
                   SizedBox(
                     width: 360,
                     child: SafeArea(
@@ -249,13 +255,22 @@ class _MenuScreenState extends State<MenuScreen> {
                   ),
                 ],
               )
-            : _menuBody(order, items, title, subtitle, section, theme),
+            : _menuBody(order, items, title, subtitle, section, theme, columns),
       ),
     );
   }
 
   Widget _menuBody(OrderProvider order, List<MenuItem> items, String title, String subtitle,
-      String section, ThemeData theme) {
+      String section, ThemeData theme, int columns) {
+    Widget card(MenuItem item) => _MenuItemCard(
+          key: ValueKey(item.id),
+          item: item,
+          qtyInCart: order.cart
+              .where((line) => line.item.id == item.id)
+              .fold(0, (count, line) => count + line.quantity),
+          onTap: () => _openOptions(item),
+          onAdd: () => _quickAdd(item),
+        );
     final addOn = order.addOnTo;
     return SafeArea(
           bottom: false,
@@ -337,17 +352,22 @@ class _MenuScreenState extends State<MenuScreen> {
                       ),
                     ),
                     if (!_loading && !_loadFailed)
-                      for (final item in items)
+                      if (columns == 1)
+                        for (final item in items)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: card(item),
+                          )
+                      else
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                          child: _MenuItemCard(
-                            key: ValueKey(item.id),
-                            item: item,
-                            qtyInCart: order.cart
-                                .where((line) => line.item.id == item.id)
-                                .fold(0, (count, line) => count + line.quantity),
-                            onTap: () => _openOptions(item),
-                            onAdd: () => _quickAdd(item),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: CardColumns(
+                            columns: columns,
+                            spacing: 10,
+                            children: [
+                              for (final item in items)
+                                Padding(padding: const EdgeInsets.only(bottom: 10), child: card(item)),
+                            ],
                           ),
                         ),
                   ],
