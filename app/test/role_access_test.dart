@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:provider/provider.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
+import 'package:punchit_app/data/pos_repository.dart';
+import 'package:punchit_app/models/models.dart';
+import 'package:punchit_app/providers/order_provider.dart';
+import 'package:punchit_app/screens/kitchen/kitchen_queue_screen.dart';
 
 import 'server_flow_test.dart' show login, phone;
 
@@ -44,6 +49,50 @@ void main() {
         for (final label in [..._server, _kitchen, 'MANAGEMENT']) {
           expect(find.text(label), findsOneWidget, reason: '$id $label');
         }
+      }
+    });
+  });
+
+  group('Kitchen screen', () {
+    testWidgets('Server ko kisi aur raste se queue mile to bhi buttons nahi', (t) async {
+      late bool sawTicket, sawAction;
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          Provider<PosRepository>.value(value: MockPosRepository(latency: Duration.zero)),
+          ChangeNotifierProvider(create: (_) => OrderProvider()
+            ..login(const Staff(id: 1, employeeCode: 'S101', name: 'Ali', role: StaffRoles.server))),
+        ],
+        child: const MaterialApp(home: KitchenQueueScreen()),
+      ));
+      await t.pumpAndSettle();
+      sawTicket = find.textContaining('#999 / ').evaluate().isNotEmpty;
+      sawAction = find.text('Mark ready').evaluate().isNotEmpty;
+      await t.pumpWidget(const SizedBox());
+      expect(sawTicket, isTrue);
+      expect(sawAction, isFalse);
+    });
+
+    testWidgets('Kitchen aur Manager ko buttons milte hain', (t) async {
+      for (final staff in const [
+        Staff(id: 4, employeeCode: 'K101', name: 'Bilal', role: StaffRoles.kitchen),
+        Staff(id: 5, employeeCode: 'M201', name: 'Zain', role: StaffRoles.manager),
+      ]) {
+        t.view.physicalSize = const Size(390 * 3, 844 * 3);
+        t.view.devicePixelRatio = 3;
+        addTearDown(t.view.reset);
+        await t.pumpWidget(MultiProvider(
+          providers: [
+            Provider<PosRepository>.value(value: MockPosRepository(latency: Duration.zero)),
+            ChangeNotifierProvider(create: (_) => OrderProvider()..login(staff)),
+          ],
+          child: const MaterialApp(home: KitchenQueueScreen()),
+        ));
+        await t.pumpAndSettle();
+        expect(find.text('Mark ready'), findsOneWidget, reason: staff.role);
+        await t.pumpWidget(const SizedBox());
       }
     });
   });
