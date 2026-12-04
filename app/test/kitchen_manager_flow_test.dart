@@ -93,7 +93,7 @@ void main() {
       await server.payOrder(orderId: id, method: cash, amountReceived: 1000);
       await propagate();
       await expectLater(
-        owner.updateKitchenStatus(id, KitchenStatus.ready, actorId: 6), // O301
+        owner.updateKitchenStatus(id, 1, KitchenStatus.ready, actorId: 6), // O301
         rule('Order #$id band ho chuka hai'),
       );
     });
@@ -189,6 +189,7 @@ void main() {
           .firstWhere((o) => o.items.any((i) => i.item.name == 'Fries'))
           .id;
       await tap(t, find.textContaining('#$id'));
+      await tapText(t, 'Collect payment');
       await tapText(t, 'Card');
       expect(find.text(rs(newCard.total)), findsWidgets);
       expect(find.text('Tax · 10% (Card)'), findsOneWidget);

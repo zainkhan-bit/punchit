@@ -11,7 +11,7 @@ import '../widgets/app_drawer.dart';
 import '../widgets/motion.dart';
 import '../widgets/order_card.dart';
 import '../widgets/ui_kit.dart';
-import 'collect_payment_screen.dart';
+import 'order_detail_screen.dart';
 import 'server_nav.dart';
 
 class OrderTypeScreen extends StatefulWidget {
@@ -95,9 +95,9 @@ class _OrderTypeScreenState extends State<OrderTypeScreen> {
     }
   }
 
-  Future<void> _openPayment(PlacedOrder order) async {
+  Future<void> _openOrder(PlacedOrder order) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => CollectPaymentScreen(order: order),
+      builder: (_) => OrderDetailScreen(orderId: order.id),
     ));
     if (mounted) _load();
   }
@@ -254,7 +254,7 @@ class _OrderTypeScreenState extends State<OrderTypeScreen> {
                                   padding: const EdgeInsets.only(bottom: 8),
                                   child: OrderCard(
                                     order: order,
-                                    onTap: () => _openPayment(order),
+                                    onTap: () => _openOrder(order),
                                   ),
                                 ),
                           ],

@@ -19,6 +19,8 @@ class DailyReportScreen extends StatefulWidget {
 
 class _DailyReportScreenState extends State<DailyReportScreen> {
   List<PlacedOrder> _paid = [];
+  List<({PlacedOrder order, CartItem line})> _voided = [];
+  List<PlacedOrder> _cancelled = [];
   int _busyTables = 0;
   int _totalTables = 0;
   bool _loading = true;
@@ -56,6 +58,13 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           final closed = order.closedAt?.toLocal();
           return order.isPaid && closed != null && DateUtils.isSameDay(closed, today);
         }).toList();
+        bool isToday(Approval? a) => a != null && DateUtils.isSameDay(a.at.toLocal(), today);
+        _voided = [
+          for (final order in orders)
+            for (final line in order.items)
+              if (isToday(line.voided)) (order: order, line: line),
+        ];
+        _cancelled = orders.where((order) => isToday(order.cancelled)).toList();
         _totalTables = tables.length;
         _busyTables = tables.where((table) => table.status != TableStatus.free).length;
         _loading = false;
@@ -191,6 +200,8 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                                 rs(e.value.fold(0.0, (sum, o) => sum + o.total)),
                               ),
                             const Divider(height: 20),
+                            _VoidsAndCancels(voided: _voided, cancelled: _cancelled),
+                            const Divider(height: 20),
                             AmountRow('Tables occupied now', '$_busyTables / $_totalTables', bold: true),
                             const SizedBox(height: 12),
                             ListRowCard(
@@ -209,6 +220,44 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _VoidsAndCancels extends StatelessWidget {
+  final List<({PlacedOrder order, CartItem line})> voided;
+  final List<PlacedOrder> cancelled;
+
+  const _VoidsAndCancels({required this.voided, required this.cancelled});
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant);
+    Widget entry(String title, Approval a) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+              Text('${a.reason} · approved by ${a.approverName}', style: muted),
+            ],
+          ),
+        );
+    final qty = voided.fold(0, (sum, v) => sum + v.line.quantity);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Voids & cancellations',
+          style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 6),
+        AmountRow('Voided items · $qty', rs(voided.fold(0.0, (sum, v) => sum + v.line.lineTotal))),
+        AmountRow('Cancelled orders', '${cancelled.length}'),
+        for (final v in voided)
+          entry('${v.line.quantity} × ${v.line.item.name} · #${v.order.id}', v.line.voided!),
+        for (final order in cancelled) entry('Order #${order.id} cancelled', order.cancelled!),
+      ],
     );
   }
 }

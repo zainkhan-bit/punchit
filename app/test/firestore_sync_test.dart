@@ -75,7 +75,7 @@ void main() {
     expect(order.customerName, 'Usman');
     expect(kitchenUpdates, greaterThan(0));
 
-    await kitchen.updateKitchenStatus(id, KitchenStatus.ready, actorId: 4); // K101
+    await kitchen.updateKitchenStatus(id, 1, KitchenStatus.ready, actorId: 4); // K101
     await settle();
     final seen = (await server.getOrders()).firstWhere((o) => o.id == id);
     expect(seen.kitchenStatus, KitchenStatus.ready);

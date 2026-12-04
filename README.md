@@ -88,6 +88,7 @@ flutter run
 | `screens/order_summary_screen.dart` | Review order: edit, qty +/-, swipe to delete, Cash vs Card estimate, takeaway customer, Send to kitchen |
 | `screens/order_sent_screen.dart` | "The kitchen has it." + what happens next |
 | `screens/your_orders_screen.dart` | Active (payment baqi) aur History (paid) orders |
+| `screens/order_detail_screen.dart` | Order ke KOTs aur items: Add items (add-on), Void, Cancel order, Collect payment |
 | `screens/collect_payment_screen.dart` | Payment method, cash received + change, ya card reference |
 | `screens/payment_complete_screen.dart` | Receipt (restaurant naam, tax, footer). Table free ho jati hai |
 | `screens/server_nav.dart` | Server bottom bar: Home, Orders, Tables, Sign out |
@@ -96,7 +97,7 @@ flutter run
 
 | File | Kaam |
 |---|---|
-| `screens/kitchen/kitchen_queue_screen.dart` | Kitchen queue aur Ready for pickup: Start preparing -> Mark ready -> Served |
+| `screens/kitchen/kitchen_queue_screen.dart` | Har KOT alag ticket: Start preparing -> Mark ready -> Served. ADD-ON, VOID aur CANCELLED (Dismiss) badges |
 
 **Manager / Owner**
 
@@ -124,6 +125,8 @@ flutter run
 | `core/bill_calculator.dart` | Tax / service charge ka formula (ek hi jagah) |
 | `widgets/ui_kit.dart` | Figma widgets: header, buttons, cards, pills, banners, bottom nav |
 | `widgets/order_card.dart` | Order card (server, kitchen, history) |
+| `widgets/cart_line.dart` | Cart ki line (Review aur menu ka "Current order" panel) |
+| `widgets/approval_dialog.dart` | Void/cancel ke liye manager ya owner ka ID + PIN aur wajah |
 | `widgets/admin_widgets.dart` | Panel ke common dialogs, validators |
 | `data/pos_repository.dart` | Interface: screens sirf isse data lete hain |
 | `data/mock_pos_repository.dart` | Dummy data (wohi jo `schema.sql` mein hai) + demo orders, saare rules yahin hain |
@@ -166,6 +169,9 @@ flutter run
 - Kam az kam 1 active Manager/Owner aur 1 active payment method hamesha rehna chahiye
 - Station delete ho to us ki categories "sirf Cut Table" pe chali jati hain (DB mein `ON DELETE SET NULL`)
 - Cash payment total se kam ho to record nahi hoti; ek order ki payment do baar nahi hoti
+- Add-on sirf active order pe: naya KOT (#2, #3...) sirf naye items ka; paid ya cancelled order pe nahi
+- Void aur cancel sirf active manager/owner ki approval se, wajah zaroori; paid order pe nahi. Aakhri item void nahi hota (poora order cancel karo)
+- Voided items aur cancelled orders bill aur sales se bahar, daily report mein alag dikhte hain
 - Tax rate bill pe **snapshot** hota hai (`orders.tax_percent`), baad mein rate badle to purane bills same rahein
 
 ---

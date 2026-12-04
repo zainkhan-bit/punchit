@@ -385,18 +385,57 @@ class AppSettings {
   };
 }
 
+/// Who approved a void or cancel, when, and why.
+class Approval {
+  final int approverId;
+  final String approverName;
+  final DateTime at;
+  final String reason;
+
+  const Approval({
+    required this.approverId,
+    required this.approverName,
+    required this.at,
+    required this.reason,
+  });
+
+  factory Approval.fromJson(Map<String, dynamic> j) => Approval(
+    approverId: j['approver_id'],
+    approverName: j['approver_name'],
+    at: DateTime.parse(j['at']),
+    reason: j['reason'],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'approver_id': approverId,
+    'approver_name': approverName,
+    'at': at.toIso8601String(),
+    'reason': reason,
+  };
+}
+
 class CartItem {
   final MenuItem item;
   final List<ModifierOption> modifiers;
   int quantity;
   String note;
 
+  /// Set once the line is sent: its number in the order and its KOT batch.
+  int lineId;
+  int batch;
+  Approval? voided;
+
   CartItem({
     required this.item,
     required this.modifiers,
     this.quantity = 1,
     this.note = '',
+    this.lineId = 0,
+    this.batch = 0,
+    this.voided,
   });
+
+  bool get isVoided => voided != null;
 
   double get unitTotal =>
       item.price + modifiers.fold(0.0, (sum, m) => sum + m.price);
@@ -415,6 +454,41 @@ enum OrderStatus { open, billed, paid, cancelled }
 
 enum KitchenStatus { pending, preparing, ready, served }
 
+/// One kitchen order ticket (KOT): the lines sent together in one batch.
+class KitchenTicket {
+  final int batch;
+  KitchenStatus status;
+  final DateTime createdAt;
+  final int addedById;
+  final String addedByName;
+
+  KitchenTicket({
+    required this.batch,
+    this.status = KitchenStatus.pending,
+    required this.createdAt,
+    required this.addedById,
+    required this.addedByName,
+  });
+
+  bool get isAddOn => batch > 1;
+
+  factory KitchenTicket.fromJson(Map<String, dynamic> j) => KitchenTicket(
+    batch: j['batch'],
+    status: KitchenStatus.values.byName(j['status']),
+    createdAt: DateTime.parse(j['created_at']),
+    addedById: j['added_by_id'],
+    addedByName: j['added_by_name'],
+  );
+
+  Map<String, dynamic> toJson() => {
+    'batch': batch,
+    'status': status.name,
+    'created_at': createdAt.toIso8601String(),
+    'added_by_id': addedById,
+    'added_by_name': addedByName,
+  };
+}
+
 class PlacedOrder {
   final int id;
   final OrderType type;
@@ -427,7 +501,8 @@ class PlacedOrder {
   final DateTime createdAt;
 
   OrderStatus status;
-  KitchenStatus kitchenStatus;
+  final List<KitchenTicket> tickets = [];
+  Approval? cancelled;
 
   PaymentMethod? paymentMethod;
   double discount = 0;
@@ -449,9 +524,26 @@ class PlacedOrder {
     this.customerPhone = '',
     required this.items,
     this.status = OrderStatus.open,
-    this.kitchenStatus = KitchenStatus.pending,
+    KitchenStatus kitchenStatus = KitchenStatus.pending,
+    List<KitchenTicket>? tickets,
     DateTime? createdAt,
-  }) : createdAt = createdAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? DateTime.now() {
+    // Orders saved before KOT batches: number the lines and make them KOT #1.
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].lineId == 0) items[i].lineId = i + 1;
+      if (items[i].batch == 0) items[i].batch = 1;
+    }
+    this.tickets.addAll(tickets ??
+        [
+          KitchenTicket(
+            batch: 1,
+            status: kitchenStatus,
+            createdAt: this.createdAt,
+            addedById: server.id,
+            addedByName: server.name,
+          ),
+        ]);
+  }
 
   bool get isDineIn => type == OrderType.dineIn;
   bool get isPaid => status == OrderStatus.paid;
@@ -459,8 +551,20 @@ class PlacedOrder {
   bool get isActive =>
       status == OrderStatus.open || status == OrderStatus.billed;
 
-  int get itemCount => items.fold(0, (sum, c) => sum + c.quantity);
-  double get subtotal => items.fold(0.0, (sum, c) => sum + c.lineTotal);
+  /// Lines that count: voided lines stay for history but leave the bill.
+  Iterable<CartItem> get liveItems => items.where((c) => !c.isVoided);
+
+  Iterable<CartItem> linesOf(int batch) => items.where((c) => c.batch == batch);
+
+  /// Furthest-behind ticket that still has food on it; served when all are.
+  KitchenStatus get kitchenStatus {
+    final open = tickets.where((t) => linesOf(t.batch).any((c) => !c.isVoided));
+    if (open.isEmpty) return KitchenStatus.served;
+    return open.map((t) => t.status).reduce((a, b) => a.index <= b.index ? a : b);
+  }
+
+  int get itemCount => liveItems.fold(0, (sum, c) => sum + c.quantity);
+  double get subtotal => liveItems.fold(0.0, (sum, c) => sum + c.lineTotal);
   double get change => amountReceived - total;
 
   String get label => isDineIn

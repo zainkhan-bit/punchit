@@ -8,6 +8,7 @@ import '../core/bill_calculator.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
+import '../widgets/cart_line.dart';
 import '../widgets/ui_kit.dart';
 import 'choose_table_screen.dart';
 import 'item_options_screen.dart';
@@ -112,8 +113,11 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final repo = context.read<PosRepository>();
     final type = order.orderType;
     final server = order.server ?? order.loggedInStaff;
+    final addOn = order.addOnTo;
+    final actor = order.loggedInStaff;
     if (type == null || server == null || order.cart.isEmpty ||
-        (order.isDineIn && order.table == null)) {
+        (addOn != null && actor == null) ||
+        (addOn == null && order.isDineIn && order.table == null)) {
       setState(() => _error = 'Check the order items, table, and server before sending.');
       return;
     }
@@ -126,15 +130,21 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     });
 
     final int orderId;
+    int? batch;
     try {
-      orderId = await repo.placeOrder(
-        type: type,
-        tableId: order.table?.id,
-        serverId: server.id,
-        customerName: order.customerName.isEmpty ? null : order.customerName,
-        customerPhone: order.customerPhone.isEmpty ? null : order.customerPhone,
-        items: List.of(order.cart),
-      );
+      if (addOn != null) {
+        orderId = addOn.id;
+        batch = await repo.addItems(addOn.id, List.of(order.cart), actorId: actor!.id);
+      } else {
+        orderId = await repo.placeOrder(
+          type: type,
+          tableId: order.table?.id,
+          serverId: server.id,
+          customerName: order.customerName.isEmpty ? null : order.customerName,
+          customerPhone: order.customerPhone.isEmpty ? null : order.customerPhone,
+          items: List.of(order.cart),
+        );
+      }
     } on PosRuleException catch (e) {
       // Rejected by a rule (e.g. table taken on another phone): not saved, so no retry check.
       if (!mounted) return;
@@ -158,7 +168,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     order.resetOrder();
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute<void>(
-        builder: (_) => OrderSentScreen(orderId: orderId, type: type),
+        builder: (_) => OrderSentScreen(orderId: orderId, type: type, addOnBatch: batch),
       ),
       ModalRoute.withName(OrderTypeScreen.routeName),
     );
@@ -168,7 +178,10 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
   Widget build(BuildContext context) {
     final order = context.watch<OrderProvider>();
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final subtitle = order.isDineIn
+    final addOn = order.addOnTo;
+    final subtitle = addOn != null
+        ? 'Add-on · Order #${addOn.id}'
+        : order.isDineIn
         ? '${order.hall?.name ?? 'Dine-in'} · T${order.table?.tableNumber ?? '-'}'
         : 'Takeaway';
 
@@ -192,7 +205,11 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     Expanded(
                       flex: 2,
                       child: PrimaryButton(
-                        label: _submissionUnverified ? 'Review and retry' : 'Send to kitchen',
+                        label: _submissionUnverified
+                            ? 'Review and retry'
+                            : addOn != null
+                                ? 'Send add-on'
+                                : 'Send to kitchen',
                         loading: _sending,
                         onPressed: order.cart.isEmpty ? null : _sendToKitchen,
                       ),
@@ -209,7 +226,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                 subtitle: subtitle,
                 trailing: _sending
                     ? const SizedBox.shrink()
-                    : order.isDineIn
+                    : order.isDineIn && addOn == null
                         ? IconButton(
                             tooltip: 'Table badlo',
                             icon: const Icon(Icons.table_restaurant_outlined),
@@ -230,7 +247,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                       NoteBanner(text: message, type: NoteType.error),
                       const SizedBox(height: 12),
                     ],
-                    if (!order.isDineIn) ...[
+                    if (!order.isDineIn && addOn == null) ...[
                       TextFormField(
                         initialValue: order.customerName,
                         readOnly: _sending,
@@ -262,7 +279,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     for (var index = 0; index < order.cart.length; index++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
-                        child: _CartLine(
+                        child: CartLine(
                           cartItem: order.cart[index],
                           onEdit: _sending ? null : () => _editItem(index),
                           onMinus: _sending ? null : () => order.changeQty(index, -1),
@@ -289,90 +306,6 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CartLine extends StatelessWidget {
-  final CartItem cartItem;
-  final VoidCallback? onEdit;
-  final VoidCallback? onMinus;
-  final VoidCallback? onPlus;
-  final VoidCallback? onDelete;
-
-  const _CartLine({
-    required this.cartItem,
-    required this.onEdit,
-    required this.onMinus,
-    required this.onPlus,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final item = cartItem;
-    const target = BoxConstraints(
-      minWidth: AppDimensions.minTouchTarget,
-      minHeight: AppDimensions.minTouchTarget,
-    );
-    return Dismissible(
-      key: ObjectKey(item),
-      direction: onDelete == null ? DismissDirection.none : DismissDirection.endToStart,
-      background: Container(
-        alignment: Alignment.centerRight,
-        padding: const EdgeInsets.only(right: 16),
-        decoration: BoxDecoration(
-          color: scheme.errorContainer,
-          borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-        ),
-        child: Icon(Icons.delete_outline, color: scheme.onErrorContainer),
-      ),
-      onDismissed: (_) => onDelete?.call(),
-      child: InfoCard(
-        onTap: onEdit,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${item.quantity} × ${item.item.name}', style: theme.textTheme.titleMedium),
-            if (item.modifiers.isNotEmpty)
-              Text(
-                item.modifiers.map((modifier) => modifier.price > 0
-                    ? '${modifier.name} (+${rs(modifier.price)})'
-                    : modifier.name).join(' · '),
-                style: TextStyle(color: scheme.onSurfaceVariant),
-              ),
-            if (item.note.isNotEmpty)
-              Text(item.note, style: TextStyle(color: scheme.onSurfaceVariant)),
-            const SizedBox(height: 4),
-            Text(rs(item.lineTotal), style: theme.textTheme.titleSmall),
-            Wrap(
-              spacing: 4,
-              children: [
-                IconButton(
-                  constraints: target,
-                  tooltip: 'Decrease quantity',
-                  icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: onMinus,
-                ),
-                IconButton(
-                  constraints: target,
-                  tooltip: 'Increase quantity',
-                  icon: const Icon(Icons.add_circle_outline),
-                  onPressed: onPlus,
-                ),
-                IconButton(
-                  constraints: target,
-                  tooltip: 'Remove item',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: onDelete,
-                ),
-              ],
-            ),
-          ],
         ),
       ),
     );

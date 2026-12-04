@@ -190,6 +190,20 @@ class FirestorePosRepository implements PosRepository {
           ));
 
   @override
+  Future<int> addItems(int orderId, List<CartItem> items, {required int actorId}) =>
+      _write((e) => e.addItems(orderId, items, actorId: actorId));
+
+  @override
+  Future<void> voidItem(int orderId, int lineId,
+          {required int approverId, required String reason, int? quantity}) =>
+      _write((e) => e.voidItem(orderId, lineId,
+          approverId: approverId, reason: reason, quantity: quantity));
+
+  @override
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) =>
+      _write((e) => e.cancelOrder(orderId, approverId: approverId, reason: reason));
+
+  @override
   Future<AppSettings> getSettings() => _engine.getSettings();
 
   @override
@@ -197,8 +211,8 @@ class FirestorePosRepository implements PosRepository {
       _engine.getOrders(activeOnly: activeOnly);
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId}) =>
-      _write((e) => e.updateKitchenStatus(orderId, status, actorId: actorId));
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) =>
+      _write((e) => e.updateKitchenStatus(orderId, batch, status, actorId: actorId));
 
   @override
   Future<PlacedOrder> payOrder({

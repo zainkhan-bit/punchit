@@ -13,6 +13,11 @@ import '../../widgets/ui_kit.dart';
 
 enum _QueueFilter { all, pending, preparing }
 
+/// One KOT on screen: the ticket and the order it belongs to.
+typedef _Kot = ({PlacedOrder order, KitchenTicket ticket});
+
+String _kotKey(_Kot k) => '${k.order.id}-${k.ticket.batch}';
+
 class KitchenQueueScreen extends StatefulWidget {
   const KitchenQueueScreen({super.key});
 
@@ -21,12 +26,12 @@ class KitchenQueueScreen extends StatefulWidget {
 }
 
 class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
-  List<PlacedOrder> _orders = [];
+  List<_Kot> _tickets = [];
   int _tab = 0;
   _QueueFilter _filter = _QueueFilter.all;
   String? _banner;
   NoteType _bannerType = NoteType.success;
-  int? _busyId;
+  String? _busyKey;
   bool _loading = true;
   bool _loadFailed = false;
   int _loadRevision = 0;
@@ -53,12 +58,17 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   Future<void> _load() async {
     final revision = ++_loadRevision;
     try {
-      final orders = await _repository.getOrders(activeOnly: true);
+      final orders = await _repository.getOrders();
       if (!mounted || revision != _loadRevision) return;
       setState(() {
         _lastUpdated = DateTime.now();
-        _orders = orders.where((order) => order.status == OrderStatus.open).toList()
-          ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+        // Cancelled orders stay until the kitchen dismisses their open tickets.
+        _tickets = [
+          for (final order in orders)
+            if (order.isActive || order.status == OrderStatus.cancelled)
+              for (final ticket in order.tickets)
+                if (ticket.status != KitchenStatus.served) (order: order, ticket: ticket),
+        ]..sort((a, b) => a.ticket.createdAt.compareTo(b.ticket.createdAt));
         _loading = false;
         _loadFailed = false;
       });
@@ -71,13 +81,17 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
     }
   }
 
-  Iterable<PlacedOrder> _withStatus(KitchenStatus status) =>
-      _orders.where((order) => order.kitchenStatus == status);
+  Iterable<_Kot> _withStatus(KitchenStatus status) =>
+      _tickets.where((k) => k.ticket.status == status);
 
-  Future<void> _setStatus(int orderId, KitchenStatus expected) async {
-    if (_busyId != null || !_canAct) return;
-    final order = _orders.where((order) => order.id == orderId).firstOrNull;
-    if (order == null || order.kitchenStatus != expected) {
+  Future<void> _setStatus(_Kot kot, KitchenStatus expected) async {
+    if (_busyKey != null || !_canAct) return;
+    final order = kot.order;
+    final batch = kot.ticket.batch;
+    final orderId = order.id;
+    final ref = batch == 1 ? 'Order #$orderId' : 'Order #$orderId add-on #$batch';
+    final current = _tickets.where((k) => _kotKey(k) == _kotKey(kot)).firstOrNull;
+    if (current == null || current.ticket.status != expected) {
       setState(() {
         _banner = 'This ticket has changed. Refresh the queue before trying again.';
         _bannerType = NoteType.warning;
@@ -85,31 +99,35 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
       await _load();
       return;
     }
-    final status = switch (expected) {
-      KitchenStatus.pending => KitchenStatus.preparing,
-      KitchenStatus.preparing => KitchenStatus.ready,
-      KitchenStatus.ready => KitchenStatus.served,
-      KitchenStatus.served => null,
-    };
+    // A cancelled or fully voided ticket only needs to be cleared away.
+    final dismiss = _isDismiss(kot);
+    final status = dismiss
+        ? KitchenStatus.served
+        : switch (expected) {
+            KitchenStatus.pending => KitchenStatus.preparing,
+            KitchenStatus.preparing => KitchenStatus.ready,
+            KitchenStatus.ready => KitchenStatus.served,
+            KitchenStatus.served => null,
+          };
     if (status == null) return;
 
     setState(() {
-      _busyId = orderId;
+      _busyKey = _kotKey(kot);
       _banner = null;
     });
     try {
       final actor = context.read<OrderProvider>().loggedInStaff!;
-      await _repository.updateKitchenStatus(orderId, status, actorId: actor.id);
+      await _repository.updateKitchenStatus(orderId, batch, status, actorId: actor.id);
       if (!mounted) return;
       setState(() {
-        _banner = switch (status) {
-          KitchenStatus.preparing => 'Order #$orderId is preparing.',
-          KitchenStatus.ready => 'Order #$orderId ready hai. ${order.server.name} ko pata chal jayega.',
-          KitchenStatus.served => order.isDineIn
-              ? 'Order #$orderId marked served.'
-              : 'Order #$orderId handed over.',
-          KitchenStatus.pending => null,
-        };
+        _banner = dismiss
+            ? '$ref dismissed.'
+            : switch (status) {
+                KitchenStatus.preparing => '$ref is preparing.',
+                KitchenStatus.ready => '$ref ready hai. ${order.server.name} ko pata chal jayega.',
+                KitchenStatus.served => order.isDineIn ? '$ref marked served.' : '$ref handed over.',
+                KitchenStatus.pending => null,
+              };
         _bannerType = NoteType.success;
       });
     } catch (_) {
@@ -121,7 +139,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
     } finally {
       if (mounted) {
         await _load();
-        if (mounted) setState(() => _busyId = null);
+        if (mounted) setState(() => _busyKey = null);
       }
     }
   }
@@ -144,9 +162,9 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
     final shown = isReadyTab
         ? _withStatus(KitchenStatus.ready)
         : switch (_filter) {
-            _QueueFilter.all => _orders.where((order) =>
-                order.kitchenStatus == KitchenStatus.pending ||
-                order.kitchenStatus == KitchenStatus.preparing),
+            _QueueFilter.all => _tickets.where((k) =>
+                k.ticket.status == KitchenStatus.pending ||
+                k.ticket.status == KitchenStatus.preparing),
             _QueueFilter.pending => pending,
             _QueueFilter.preparing => preparing,
           };
@@ -211,11 +229,11 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                     else if (shown.isEmpty && !_loadFailed)
                       Text(isReadyTab ? 'No orders ready yet.' : 'No tickets in this view.')
                     else
-                      for (final order in shown)
+                      for (final kot in shown)
                         Padding(
-                          key: ValueKey(order.id),
+                          key: ValueKey(_kotKey(kot)),
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: _ticket(order),
+                          child: _ticketCard(kot),
                         ),
                   ],
                 ),
@@ -230,27 +248,34 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   // Other roles may still reach this screen; they get a read-only queue.
   bool get _canAct => context.read<OrderProvider>().loggedInStaff?.canRunKitchen == true;
 
-  Widget _ticket(PlacedOrder order) {
-    final status = order.kitchenStatus;
+  static bool _isDismiss(_Kot kot) =>
+      kot.order.status == OrderStatus.cancelled ||
+      kot.order.linesOf(kot.ticket.batch).every((line) => line.isVoided);
+
+  Widget _ticketCard(_Kot kot) {
+    final status = kot.ticket.status;
     return _TicketCard(
-      order: order,
-      busy: _busyId == order.id,
+      kot: kot,
+      dismiss: _isDismiss(kot),
+      busy: _busyKey == _kotKey(kot),
       showAction: _canAct,
-      onAction: _busyId == null && !_loadFailed
-          ? () => _setStatus(order.id, status)
+      onAction: _busyKey == null && !_loadFailed
+          ? () => _setStatus(kot, status)
           : null,
     );
   }
 }
 
 class _TicketCard extends StatelessWidget {
-  final PlacedOrder order;
+  final _Kot kot;
+  final bool dismiss;
   final bool busy;
   final bool showAction;
   final VoidCallback? onAction;
 
   const _TicketCard({
-    required this.order,
+    required this.kot,
+    required this.dismiss,
     required this.busy,
     required this.showAction,
     required this.onAction,
@@ -260,28 +285,46 @@ class _TicketCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final minutes = DateTime.now().difference(order.createdAt).inMinutes;
-    final (status, actionLabel) = switch (order.kitchenStatus) {
+    final order = kot.order;
+    final ticket = kot.ticket;
+    final cancelled = order.status == OrderStatus.cancelled;
+    final minutes = DateTime.now().difference(ticket.createdAt).inMinutes;
+    final (status, actionLabel) = switch (ticket.status) {
       KitchenStatus.pending => ('New', 'Start preparing'),
       KitchenStatus.preparing => ('Preparing', 'Mark ready'),
       _ => ('Ready', order.isDineIn ? 'Mark served' : 'Handed over'),
     };
+    final place = order.isDineIn ? 'Table ${order.table?.tableNumber ?? '-'}' : order.label;
+    final badges = [
+      if (ticket.isAddOn) 'ADD-ON #${ticket.batch} · $place',
+      if (cancelled) 'CANCELLED',
+    ];
 
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('#${order.id} / ${order.label}', style: theme.textTheme.titleMedium),
+          for (final badge in badges) ...[
+            const SizedBox(height: 6),
+            NoteBanner(
+              text: badge,
+              type: badge == 'CANCELLED' ? NoteType.error : NoteType.warning,
+            ),
+          ],
           const SizedBox(height: 4),
           Text(
-            '${minutes < 0 ? 0 : minutes} min · $status · ${order.server.name}',
+            '${minutes < 0 ? 0 : minutes} min · $status · ${ticket.addedByName}',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
-          for (final line in order.items) ...[
+          for (final line in order.linesOf(ticket.batch)) ...[
             const Divider(height: 20),
             Text(
-              '${line.quantity} × ${line.item.name}',
-              style: theme.textTheme.titleSmall,
+              '${line.isVoided ? 'VOID · ' : ''}${line.quantity} × ${line.item.name}',
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: line.isVoided ? scheme.error : null,
+                decoration: line.isVoided ? TextDecoration.lineThrough : null,
+              ),
             ),
             if (line.modifiers.isNotEmpty)
               Text(
@@ -295,7 +338,11 @@ class _TicketCard extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           if (showAction)
-            PrimaryButton(label: actionLabel, loading: busy, onPressed: onAction),
+            PrimaryButton(
+              label: dismiss ? 'Dismiss' : actionLabel,
+              loading: busy,
+              onPressed: onAction,
+            ),
         ],
       ),
     );

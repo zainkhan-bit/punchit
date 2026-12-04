@@ -83,11 +83,16 @@ class MockPosRepository implements PosRepository {
               'modifiers': c.modifiers.map((m) => m.toJson()).toList(),
               'quantity': c.quantity,
               'note': c.note,
+              'line_id': c.lineId,
+              'batch': c.batch,
+              'voided': c.voided?.toJson(),
             },
         ],
         'created_at': o.createdAt.toIso8601String(),
         'status': o.status.name,
         'kitchen_status': o.kitchenStatus.name,
+        'tickets': o.tickets.map((t) => t.toJson()).toList(),
+        'cancelled': o.cancelled?.toJson(),
         'payment_method': o.paymentMethod?.toJson(),
         'discount': o.discount,
         'service_charge': o.serviceCharge,
@@ -117,13 +122,21 @@ class MockPosRepository implements PosRepository {
             ],
             quantity: c['quantity'],
             note: c['note'] ?? '',
+            lineId: c['line_id'] ?? 0,
+            batch: c['batch'] ?? 0,
+            voided: c['voided'] == null ? null : Approval.fromJson(c['voided']),
           ),
       ],
       status: OrderStatus.values.byName(j['status']),
+      // Older saves have no tickets; the order then becomes KOT #1 with this status.
       kitchenStatus: KitchenStatus.values.byName(j['kitchen_status']),
+      tickets: j['tickets'] == null
+          ? null
+          : [for (final t in j['tickets'] as List) KitchenTicket.fromJson(t)],
       createdAt: DateTime.parse(j['created_at']),
     );
     o
+      ..cancelled = j['cancelled'] == null ? null : Approval.fromJson(j['cancelled'])
       ..paymentMethod =
           j['payment_method'] == null ? null : PaymentMethod.fromJson(j['payment_method'])
       ..discount = (j['discount'] as num).toDouble()
@@ -417,22 +430,7 @@ class MockPosRepository implements PosRepository {
     required List<CartItem> items,
   }) async {
     await Future.delayed(_delay);
-    _require(items.isNotEmpty, 'Kam az kam 1 item add karo');
-    // The cart holds copies; use the menu as it is now (availability and prices).
-    final options = {for (final g in _groups) for (final o in g.options) o.id: o};
-    final lines = <CartItem>[];
-    for (final line in items) {
-      final current = _items.where((i) => i.id == line.item.id).firstOrNull;
-      _require(current != null && current.isAvailable, '${line.item.name} abhi available nahi');
-      final modifiers = [for (final m in line.modifiers) options[m.id]];
-      _require(!modifiers.contains(null), '${line.item.name} ke options badal gaye hain. Item dobara add karo.');
-      lines.add(CartItem(
-        item: current!,
-        modifiers: modifiers.cast<ModifierOption>(),
-        quantity: line.quantity,
-        note: line.note,
-      ));
-    }
+    final lines = _freshLines(items);
 
     final server = _staff.where((s) => s.id == serverId).firstOrNull;
     _require(server != null, 'Server select karo');
@@ -464,6 +462,136 @@ class MockPosRepository implements PosRepository {
     return order.id;
   }
 
+  /// The cart holds copies; rebuild its lines from the menu as it is now (availability and prices).
+  List<CartItem> _freshLines(List<CartItem> items) {
+    _require(items.isNotEmpty, 'Kam az kam 1 item add karo');
+    final options = {for (final g in _groups) for (final o in g.options) o.id: o};
+    final lines = <CartItem>[];
+    for (final line in items) {
+      final current = _items.where((i) => i.id == line.item.id).firstOrNull;
+      _require(current != null && current.isAvailable, '${line.item.name} abhi available nahi');
+      final modifiers = [for (final m in line.modifiers) options[m.id]];
+      _require(!modifiers.contains(null), '${line.item.name} ke options badal gaye hain. Item dobara add karo.');
+      _require(line.quantity > 0, 'Quantity kam az kam 1 ho');
+      lines.add(CartItem(
+        item: current!,
+        modifiers: modifiers.cast<ModifierOption>(),
+        quantity: line.quantity,
+        note: line.note,
+      ));
+    }
+    return lines;
+  }
+
+  /// An order that can still change: not paid and not cancelled.
+  PlacedOrder _openOrder(int orderId, String paidMessage) {
+    final o = _orders.where((x) => x.id == orderId).firstOrNull;
+    _require(o != null, 'Order nahi mila');
+    _require(!o!.isPaid, paidMessage);
+    _require(o.status != OrderStatus.cancelled, 'Order #$orderId cancel ho chuka hai');
+    return o;
+  }
+
+  @override
+  Future<int> addItems(int orderId, List<CartItem> items, {required int actorId}) async {
+    await Future.delayed(_delay);
+    final actor = _staff.where((s) => s.id == actorId).firstOrNull;
+    _require(actor != null && actor.isActive && actor.role != StaffRoles.kitchen && StaffRoles.canSignIn(actor.role),
+        'Sirf server, manager ya owner add-on bhej sakta hai');
+    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, add-on nahi lag sakta');
+    final lines = _freshLines(items);
+    final batch = o.tickets.map((t) => t.batch).reduce((a, b) => a > b ? a : b) + 1;
+    var lineId = o.items.map((l) => l.lineId).fold(0, (a, b) => a > b ? a : b);
+    for (final l in lines) {
+      l
+        ..lineId = ++lineId
+        ..batch = batch;
+    }
+    o.items.addAll(lines);
+    o.tickets.add(KitchenTicket(
+      batch: batch,
+      createdAt: DateTime.now(),
+      addedById: actor!.id,
+      addedByName: actor.name,
+    ));
+    // A printed bill is out of date once more food is added.
+    if (o.status == OrderStatus.billed) {
+      o.status = OrderStatus.open;
+      final i = _tables.indexWhere((t) => t.id == o.table?.id);
+      if (i != -1) _tables[i] = _tables[i].withStatus(TableStatus.occupied);
+    }
+    _changed();
+    return batch;
+  }
+
+  /// Void and cancel need an active manager or owner, and a reason.
+  Approval _approval(int approverId, String reason, String who) {
+    final approver = _staff.where((s) => s.id == approverId).firstOrNull;
+    _require(
+        approver != null &&
+            approver.isActive &&
+            (approver.role == StaffRoles.manager || approver.role == StaffRoles.owner),
+        'Sirf manager ya owner $who kar sakta hai');
+    return Approval(
+      approverId: approver!.id,
+      approverName: approver.name,
+      at: DateTime.now(),
+      reason: reason.trim(),
+    );
+  }
+
+  @override
+  Future<void> voidItem(int orderId, int lineId,
+      {required int approverId, required String reason, int? quantity}) async {
+    await Future.delayed(_delay);
+    final approval = _approval(approverId, reason, 'void');
+    _require(approval.reason.isNotEmpty, 'Void ki wajah likho');
+    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, void nahi ho sakta');
+    final i = o.items.indexWhere((l) => l.lineId == lineId);
+    _require(i != -1, 'Item nahi mila');
+    final line = o.items[i];
+    _require(!line.isVoided, 'Yeh item pehle se void hai');
+    final qty = quantity ?? line.quantity;
+    _require(qty >= 1 && qty <= line.quantity, 'Void quantity 1 se ${line.quantity} ke beech ho');
+    final othersLeft = o.liveItems.any((l) => l != line);
+    _require(othersLeft || qty < line.quantity, 'Aakhri item void nahi ho sakta, poora order cancel karo');
+
+    if (qty == line.quantity) {
+      line.voided = approval;
+    } else {
+      // Keep the rest running; the voided part becomes its own line in the same KOT.
+      line.quantity -= qty;
+      o.items.insert(
+        i + 1,
+        CartItem(
+          item: line.item,
+          modifiers: line.modifiers,
+          quantity: qty,
+          note: line.note,
+          lineId: o.items.map((l) => l.lineId).reduce((a, b) => a > b ? a : b) + 1,
+          batch: line.batch,
+          voided: approval,
+        ),
+      );
+    }
+    _changed();
+  }
+
+  @override
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) async {
+    await Future.delayed(_delay);
+    final approval = _approval(approverId, reason, 'cancel');
+    _require(approval.reason.isNotEmpty, 'Cancel ki wajah likho');
+    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, cancel nahi ho sakta');
+    o
+      ..status = OrderStatus.cancelled
+      ..cancelled = approval
+      ..closedAt = approval.at;
+    final i = _tables.indexWhere((t) => t.id == o.table?.id);
+    if (i != -1) _tables[i] = _tables[i].withStatus(TableStatus.free);
+    _changed();
+  }
+
   @override
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false}) async {
     await Future.delayed(_delay);
@@ -472,15 +600,18 @@ class MockPosRepository implements PosRepository {
   }
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId}) async {
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) async {
     await Future.delayed(_delay);
     final actor = _staff.where((s) => s.id == actorId).firstOrNull;
     _require(actor != null && actor.isActive && actor.canRunKitchen,
         'Sirf kitchen ya manager order ka status badal sakta hai');
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
     _require(o != null, 'Order nahi mila');
-    _require(o!.isActive, 'Order #$orderId band ho chuka hai');
-    o.kitchenStatus = status;
+    final dismiss = o!.status == OrderStatus.cancelled && status == KitchenStatus.served;
+    _require(o.isActive || dismiss, 'Order #$orderId band ho chuka hai');
+    final ticket = o.tickets.where((t) => t.batch == batch).firstOrNull;
+    _require(ticket != null, 'KOT #$batch nahi mila');
+    ticket!.status = status;
     _changed();
   }
 

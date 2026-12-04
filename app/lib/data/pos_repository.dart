@@ -40,12 +40,27 @@ abstract class PosRepository {
     required List<CartItem> items,
   });
 
+  /// Sends more items on an active order as a new KOT; returns its batch number.
+  /// [actorId] must be an active server, manager or owner.
+  Future<int> addItems(int orderId, List<CartItem> items, {required int actorId});
+
+  /// Marks [quantity] (default: all) of a sent line as voided; a partial void splits the line.
+  /// [approverId] must be an active manager or owner.
+  Future<void> voidItem(int orderId, int lineId,
+      {required int approverId, required String reason, int? quantity});
+
+  /// Cancels an unpaid order: frees its table and keeps it out of sales.
+  /// [approverId] must be an active manager or owner.
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason});
+
   Future<AppSettings> getSettings();
 
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false});
 
-  /// [actorId] is the logged-in staff member; only kitchen staff and admins may do this.
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId});
+  /// Moves one KOT ([batch]) of the order. [actorId] is the logged-in staff member;
+  /// only kitchen staff and admins may do this. Setting a cancelled order's ticket
+  /// to served dismisses it from the kitchen.
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId});
 
   Future<PlacedOrder> payOrder({
     required int orderId,

@@ -227,13 +227,38 @@ class HttpPosRepository implements PosRepository {
     }
   }
 
+  // shortcut: the Node backend has no add-on endpoint yet, so this stays on the local engine.
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId}) async {
+  Future<int> addItems(int orderId, List<CartItem> items, {required int actorId}) async {
+    final batch = await _fallbackEngine.addItems(orderId, items, actorId: actorId);
+    _notify();
+    return batch;
+  }
+
+  // shortcut: no backend endpoint for voids yet, so this stays on the local engine.
+  @override
+  Future<void> voidItem(int orderId, int lineId,
+      {required int approverId, required String reason, int? quantity}) async {
+    await _fallbackEngine.voidItem(orderId, lineId,
+        approverId: approverId, reason: reason, quantity: quantity);
+    _notify();
+  }
+
+  // shortcut: no backend endpoint for cancel yet, so this stays on the local engine.
+  @override
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) async {
+    await _fallbackEngine.cancelOrder(orderId, approverId: approverId, reason: reason);
+    _notify();
+  }
+
+  @override
+  Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) async {
     try {
-      await _put('/orders/$orderId/kitchen-status', {'status': status.name, 'staff_id': actorId});
+      await _put('/orders/$orderId/kitchen-status',
+          {'status': status.name, 'batch': batch, 'staff_id': actorId});
       _notify();
     } catch (e) {
-      await _fallbackEngine.updateKitchenStatus(orderId, status, actorId: actorId);
+      await _fallbackEngine.updateKitchenStatus(orderId, batch, status, actorId: actorId);
       _notify();
     }
   }

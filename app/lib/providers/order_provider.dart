@@ -16,13 +16,16 @@ class OrderProvider extends ChangeNotifier {
 
   final List<CartItem> cart = [];
 
+  /// Set while adding items to an order already sent; the cart becomes its next KOT.
+  PlacedOrder? addOnTo;
+
   int get itemCount => cart.fold(0, (sum, c) => sum + c.quantity);
 
   double get subtotal => cart.fold(0.0, (sum, c) => sum + c.lineTotal);
 
   bool get hasUnsentOrder =>
       cart.isNotEmpty ||
-      table != null ||
+      (addOnTo == null && table != null) ||
       customerName.trim().isNotEmpty ||
       customerPhone.trim().isNotEmpty;
 
@@ -48,6 +51,16 @@ class OrderProvider extends ChangeNotifier {
     server = loggedInStaff;
     notifyListeners();
     return true;
+  }
+
+  void startAddOn(PlacedOrder order) {
+    resetOrder(notify: false);
+    addOnTo = order;
+    orderType = order.type;
+    hall = order.hall;
+    table = order.table;
+    server = order.server;
+    notifyListeners();
   }
 
   void setTableDetails({
@@ -125,6 +138,7 @@ class OrderProvider extends ChangeNotifier {
     customerName = '';
     customerPhone = '';
     cart.clear();
+    addOnTo = null;
     if (notify) notifyListeners();
   }
 }
