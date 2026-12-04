@@ -4,14 +4,17 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:punchit_app/core/app_theme.dart';
 import 'package:punchit_app/data/firestore_pos_repository.dart';
 import 'package:punchit_app/data/local_store.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/providers/order_provider.dart';
+import 'package:punchit_app/screens/admin/daily_report_screen.dart';
 import 'package:punchit_app/widgets/ui_kit.dart';
 
+import 'as_manager.dart';
 import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText;
 
 /// Demo workspace JSON in the format saved before KOT batches existed.
@@ -383,6 +386,39 @@ void main() {
       expect(find.text('CANCELLED'), findsOneWidget);
       await tapText(t, 'Dismiss');
       expect(find.textContaining('#999 / '), findsNothing);
+    });
+  });
+
+  group('Report', () {
+    testWidgets('Daily report mein void aur cancel, sales mein cancelled nahi', (t) async {
+      t.view.physicalSize = const Size(390 * 3, 1600 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final repo = MockPosRepository(latency: Duration.zero);
+      await t.runAsync(() async {
+        await repo.voidItem(998, 2, approverId: 5, reason: 'Late', quantity: 1);
+        await repo.cancelOrder(999, approverId: 6, reason: 'Customer chala gaya');
+        final cash = (await repo.getPaymentMethods()).first;
+        await repo.payOrder(orderId: 998, method: cash, amountReceived: 5000);
+      });
+      final paid = (await t.runAsync(repo.getOrders))!.where((o) => o.isPaid);
+      final sales = paid.fold(0.0, (sum, o) => sum + o.total);
+
+      await t.pumpWidget(asManager(Provider<PosRepository>.value(
+        value: repo,
+        child: const MaterialApp(home: DailyReportScreen()),
+      )));
+      await t.pumpAndSettle();
+      expect(find.text('${paid.length}'), findsOneWidget);
+      expect(find.text(rs(sales)), findsWidgets);
+      expect(find.text('Voided items · 1'), findsOneWidget);
+      expect(find.text('Rs 150'), findsOneWidget);
+      expect(find.text('Cancelled orders'), findsOneWidget);
+      expect(find.text('1 × Soft Drink · #998'), findsOneWidget);
+      expect(find.text('Late · approved by Zain'), findsOneWidget);
+      expect(find.text('Order #999 cancelled'), findsOneWidget);
+      expect(find.text('Customer chala gaya · approved by Owner'), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
   });
 }

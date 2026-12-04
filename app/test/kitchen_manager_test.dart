@@ -152,6 +152,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Daily report'), findsOneWidget);
     expect(find.text('Cash · 1 order'), findsOneWidget);
+    await t.scrollUntilVisible(find.text('Order history'), 150,
+        scrollable: find.byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down).first);
     await tapText(t, 'Order history');
     expect(find.text('#996 · Main Hall · T1'), findsOneWidget);
     await tapText(t, 'Back to daily report');
