@@ -178,4 +178,6 @@ flutter run
 
 ## Responsive Desktop & Mobile Support
 
-App includes a built-in `MobileFrameWrapper` inside `main.dart`. When running on desktop (Windows, macOS, Linux) or Web browsers, the UI is automatically centered and framed inside a sleek 450px mobile device container with dark elevation, while rendering natively full-screen on physical mobile phones.
+- **Android / iOS:** app hamesha poori screen use karti hai, portrait aur landscape dono mein. Landscape mein login aur payment do columns mein, menu mein zyada columns aur cart side panel, kitchen tickets 2–3 columns mein.
+- **Web / desktop:** window 500–900 px ho to app 480 px phone frame mein, 900 px se zyada ho to 1400 px card mein dikhti hai. Andar ki screens frame ka size dekhti hain, window ka nahi.
+- Layout faisle `core/layout.dart` (`isWide`, `isLandscape`, `columnsFor`) se hote hain, jo screen ko milne wali jagah (LayoutBuilder) dekhte hain.
