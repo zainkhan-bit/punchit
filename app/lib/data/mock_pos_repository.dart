@@ -83,11 +83,16 @@ class MockPosRepository implements PosRepository {
               'modifiers': c.modifiers.map((m) => m.toJson()).toList(),
               'quantity': c.quantity,
               'note': c.note,
+              'line_id': c.lineId,
+              'batch': c.batch,
+              'voided': c.voided?.toJson(),
             },
         ],
         'created_at': o.createdAt.toIso8601String(),
         'status': o.status.name,
         'kitchen_status': o.kitchenStatus.name,
+        'tickets': o.tickets.map((t) => t.toJson()).toList(),
+        'cancelled': o.cancelled?.toJson(),
         'payment_method': o.paymentMethod?.toJson(),
         'discount': o.discount,
         'service_charge': o.serviceCharge,
@@ -117,13 +122,21 @@ class MockPosRepository implements PosRepository {
             ],
             quantity: c['quantity'],
             note: c['note'] ?? '',
+            lineId: c['line_id'] ?? 0,
+            batch: c['batch'] ?? 0,
+            voided: c['voided'] == null ? null : Approval.fromJson(c['voided']),
           ),
       ],
       status: OrderStatus.values.byName(j['status']),
+      // Older saves have no tickets; the order then becomes KOT #1 with this status.
       kitchenStatus: KitchenStatus.values.byName(j['kitchen_status']),
+      tickets: j['tickets'] == null
+          ? null
+          : [for (final t in j['tickets'] as List) KitchenTicket.fromJson(t)],
       createdAt: DateTime.parse(j['created_at']),
     );
     o
+      ..cancelled = j['cancelled'] == null ? null : Approval.fromJson(j['cancelled'])
       ..paymentMethod =
           j['payment_method'] == null ? null : PaymentMethod.fromJson(j['payment_method'])
       ..discount = (j['discount'] as num).toDouble()
@@ -480,7 +493,9 @@ class MockPosRepository implements PosRepository {
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
     _require(o != null, 'Order nahi mila');
     _require(o!.isActive, 'Order #$orderId band ho chuka hai');
-    o.kitchenStatus = status;
+    for (final t in o.tickets) {
+      t.status = status;
+    }
     _changed();
   }
 
