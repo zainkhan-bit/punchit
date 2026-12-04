@@ -119,10 +119,12 @@ class FirestorePosRepository implements PosRepository {
     late T result;
     Object? failure;
     String? written;
+    MockPosRepository? writtenEngine;
     try {
       await _db.runTransaction((tx) async {
         failure = null;
         written = null;
+        writtenEngine = null;
         final snap = await tx.get(_doc);
         final before = _readState(snap);
         final store = MemoryStore(before);
@@ -137,6 +139,7 @@ class FirestorePosRepository implements PosRepository {
         if (after != null && after != before) {
           tx.set(_doc, _payload(after));
           written = after;
+          writtenEngine = engine;
         }
       });
     } on FirebaseException catch (e) {
@@ -145,7 +148,12 @@ class FirestorePosRepository implements PosRepository {
           : 'Data sync nahi hua (${e.code}). Dobara koshish karein.');
     }
     if (failure != null) throw failure!;
-    if (written != null) _useJson(written!);
+    // The engine already holds the written state; decoding the JSON again costs as much as the write.
+    if (written != null && !_disposed && written != _lastJson) {
+      _engine = writtenEngine!;
+      _lastJson = written;
+      _revision.value++;
+    }
     return result;
   }
 
