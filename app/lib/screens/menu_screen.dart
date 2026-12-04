@@ -7,6 +7,7 @@ import '../core/app_theme.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
+import '../widgets/cart_line.dart';
 import '../widgets/item_avatar.dart';
 import '../widgets/motion.dart';
 import '../widgets/ui_kit.dart';
@@ -30,6 +31,7 @@ class _MenuScreenState extends State<MenuScreen> {
   bool _loading = true;
   bool _loadFailed = false;
   bool _leaving = false;
+  bool _cartOpen = false;
   late final PosRepository _repo;
   int _loadRevision = 0;
 
@@ -120,6 +122,18 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
+  Future<void> _editLine(CartItem current) async {
+    final order = context.read<OrderProvider>();
+    final updated = await ItemOptionsScreen.open(context, current.item, existing: current);
+    if (!mounted || updated == null) return;
+    final i = order.cart.indexOf(current);
+    if (i != -1) order.updateCartItem(i, updated);
+  }
+
+  void _openReview() => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const OrderSummaryScreen()),
+      );
+
   Future<void> _leaveWithDraft(OrderProvider order) async {
     if (_leaving) return;
     _leaving = true;
@@ -167,6 +181,13 @@ class _MenuScreenState extends State<MenuScreen> {
         ? [order.hall?.name, order.server?.name].nonNulls.join(' · ')
         : (order.customerName.isEmpty ? 'Takeaway' : 'Takeaway · ${order.customerName}');
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final wide = MediaQuery.sizeOf(context).width >= 720;
+    final viewOrder = PrimaryButton(
+      label: order.cart.isEmpty
+          ? 'View order'
+          : 'View order · ${countLabel(order.itemCount, 'item')} · ${rs(order.subtotal)}',
+      onPressed: order.cart.isEmpty ? null : _openReview,
+    );
     final section = _search.isNotEmpty
         ? 'SEARCH RESULTS'
         : _categoryIndex == 0
@@ -179,23 +200,64 @@ class _MenuScreenState extends State<MenuScreen> {
         if (!didPop) _leaveWithDraft(order);
       },
       child: Scaffold(
-        bottomNavigationBar: keyboardOpen
+        bottomNavigationBar: keyboardOpen || wide
             ? null
             : SafeArea(
                 top: false,
                 minimum: const EdgeInsets.all(AppDimensions.screenPadding),
-                child: PrimaryButton(
-                  label: order.cart.isEmpty
-                      ? 'View order'
-                      : 'View order · ${countLabel(order.itemCount, 'item')} · ${rs(order.subtotal)}',
-                  onPressed: order.cart.isEmpty
-                      ? null
-                      : () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(builder: (_) => const OrderSummaryScreen()),
-                        ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (order.cart.isNotEmpty) ...[
+                      _CartPanel(
+                        order: order,
+                        open: _cartOpen,
+                        maxListHeight: MediaQuery.sizeOf(context).height * 0.4,
+                        onToggle: () => setState(() => _cartOpen = !_cartOpen),
+                        onEdit: _editLine,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    viewOrder,
+                  ],
                 ),
               ),
-        body: SafeArea(
+        body: wide
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: _menuBody(order, items, title, subtitle, section, theme)),
+                  SizedBox(
+                    width: 360,
+                    child: SafeArea(
+                      left: false,
+                      minimum: const EdgeInsets.all(AppDimensions.screenPadding),
+                      child: Column(
+                        children: [
+                          Expanded(
+                            child: _CartPanel(
+                              order: order,
+                              open: true,
+                              onEdit: _editLine,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          viewOrder,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            : _menuBody(order, items, title, subtitle, section, theme),
+      ),
+    );
+  }
+
+  Widget _menuBody(OrderProvider order, List<MenuItem> items, String title, String subtitle,
+      String section, ThemeData theme) {
+    final addOn = order.addOnTo;
+    return SafeArea(
           bottom: false,
           child: Column(
             children: [
@@ -293,7 +355,100 @@ class _MenuScreenState extends State<MenuScreen> {
               ),
             ],
           ),
+        );
+  }
+}
+
+/// The unsent order while punching: collapsible at the bottom on phones, a side panel on wide screens.
+class _CartPanel extends StatelessWidget {
+  final OrderProvider order;
+  final bool open;
+
+  /// Bottom panel limit; null fills the side panel's height.
+  final double? maxListHeight;
+
+  /// Null keeps the panel open (side panel).
+  final VoidCallback? onToggle;
+  final void Function(CartItem line) onEdit;
+
+  const _CartPanel({
+    required this.order,
+    required this.open,
+    required this.onEdit,
+    this.maxListHeight,
+    this.onToggle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final header = Row(
+      children: [
+        Icon(Icons.receipt_long_outlined, color: scheme.primary),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Current order', style: theme.textTheme.titleSmall),
+              Text(
+                order.cart.isEmpty
+                    ? 'No items yet'
+                    : '${countLabel(order.itemCount, 'item')} · ${rs(order.subtotal)}',
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
         ),
+        if (onToggle != null) Icon(open ? Icons.expand_more : Icons.expand_less),
+      ],
+    );
+    final list = ListView(
+      shrinkWrap: maxListHeight != null,
+      padding: const EdgeInsets.only(top: 10),
+      children: [
+        for (var i = 0; i < order.cart.length; i++)
+          Padding(
+            key: ObjectKey(order.cart[i]),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: CartLine(
+              cartItem: order.cart[i],
+              onEdit: () => onEdit(order.cart[i]),
+              onMinus: () => order.changeQty(i, -1),
+              onPlus: () => order.changeQty(i, 1),
+              onDelete: () => order.removeFromCart(i),
+            ),
+          ),
+        if (order.cart.isNotEmpty) AmountRow('Subtotal', rs(order.subtotal), bold: true),
+      ],
+    );
+    return InfoCard(
+      color: scheme.surfaceContainerLow,
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        mainAxisSize: maxListHeight == null ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          if (onToggle == null)
+            header
+          else
+            Semantics(
+              button: true,
+              expanded: open,
+              child: InkWell(
+                onTap: onToggle,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: AppDimensions.minTouchTarget),
+                  child: header,
+                ),
+              ),
+            ),
+          if (open)
+            if (maxListHeight case final max?)
+              ConstrainedBox(constraints: BoxConstraints(maxHeight: max), child: list)
+            else
+              Expanded(child: list),
+        ],
       ),
     );
   }

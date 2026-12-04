@@ -12,6 +12,7 @@ import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/providers/order_provider.dart';
 import 'package:punchit_app/screens/admin/daily_report_screen.dart';
+import 'package:punchit_app/screens/menu_screen.dart';
 import 'package:punchit_app/widgets/ui_kit.dart';
 
 import 'as_manager.dart';
@@ -418,6 +419,105 @@ void main() {
       expect(find.text('Late · approved by Zain'), findsOneWidget);
       expect(find.text('Order #999 cancelled'), findsOneWidget);
       expect(find.text('Customer chala gaya · approved by Owner'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  });
+
+  group('Live cart panel', () {
+    void size(WidgetTester t, double width, double height) {
+      t.view.physicalSize = Size(width * 3, height * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+    }
+
+    Future<void> pizzaAndFries(WidgetTester t) async {
+      await tapText(t, 'Takeaway');
+      await tapText(t, 'Chicken Tikka Pizza (M)');
+      await tapText(t, 'Stuffed Crust +Rs 300');
+      await tapText(t, 'Olives +Rs 100');
+      await t.enterText(find.widgetWithText(TextField, 'Kitchen note'), 'Less spicy');
+      await tapText(t, 'Add 1 to order · Rs 1,850');
+      await quickAdd(t, 'Fries');
+    }
+
+    testWidgets('Phone: band panel mein total, khol kar modifiers, qty, remove, edit', (t) async {
+      size(t, 390, 844);
+      await t.pumpWidget(phone(MockPosRepository(latency: Duration.zero)));
+      await login(t, 'S101');
+      await pizzaAndFries(t);
+
+      expect(find.text('2 items · Rs 2,200'), findsOneWidget);
+      expect(find.text('1 × Fries'), findsNothing); // collapsed
+      await tapText(t, 'Current order');
+      expect(find.text('1 × Chicken Tikka Pizza (M)'), findsOneWidget);
+      expect(find.text('Stuffed Crust (+Rs 300) · Olives (+Rs 100)'), findsOneWidget);
+      expect(find.text('Less spicy'), findsOneWidget);
+      expect(find.text('1 × Fries'), findsOneWidget);
+
+      await tap(t, find.byTooltip('Increase quantity').last);
+      expect(find.text('2 × Fries'), findsOneWidget);
+      expect(find.text('3 items · Rs 2,550'), findsOneWidget);
+      await tap(t, find.byTooltip('Remove item').last);
+      expect(find.textContaining('× Fries'), findsNothing);
+      expect(find.text('1 item · Rs 1,850'), findsOneWidget);
+
+      await tapText(t, '1 × Chicken Tikka Pizza (M)');
+      expect(find.text('Edit item'), findsOneWidget);
+      await tapText(t, 'Thin Crust');
+      await tap(t, find.textContaining('Update ·'));
+      expect(find.text('Thin Crust · Olives (+Rs 100)'), findsOneWidget);
+      expect(find.text('1 item · Rs 1,550'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('320px pe lamba naam, qty 99: overflow nahi', (t) async {
+      size(t, 320, 640);
+      final repo = MockPosRepository(latency: Duration.zero);
+      const longName = 'Super Deluxe Family Size Chicken Tikka Malai Boti Pizza Extra Large';
+      await t.runAsync(() => repo.saveMenuItem(
+          const MenuItem(id: 0, categoryId: 2, name: longName, price: 12500)));
+      await t.pumpWidget(phone(repo));
+      await login(t, 'S101');
+      await tapText(t, 'Takeaway');
+      await quickAdd(t, longName);
+      await tapText(t, 'Current order');
+      for (var i = 1; i < 99; i++) {
+        await t.tap(find.byTooltip('Increase quantity').first);
+      }
+      await t.pumpAndSettle();
+      expect(find.text('99 × $longName'), findsOneWidget);
+      expect(find.text('99 items · Rs 1,237,500'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('Chaudi screen pe side panel', (t) async {
+      size(t, 1000, 800);
+      final repo = MockPosRepository(latency: Duration.zero);
+      final menu = (await t.runAsync(repo.getMenuItems))!;
+      final pizza = menu.firstWhere((i) => i.name == 'Chicken Tikka Pizza (M)');
+      final options = {for (final g in pizza.modifierGroups) for (final o in g.options) o.name: o};
+      final session = OrderProvider()
+        ..login(const Staff(id: 1, employeeCode: 'S101', name: 'Ali', role: StaffRoles.server))
+        ..startOrder(OrderType.takeaway)
+        ..addToCart(CartItem(
+            item: pizza, modifiers: [options['Stuffed Crust']!, options['Olives']!], note: 'Less spicy'))
+        ..addToCart(CartItem(item: menu.firstWhere((i) => i.name == 'Fries'), modifiers: []));
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          Provider<PosRepository>.value(value: repo),
+          ChangeNotifierProvider.value(value: session),
+        ],
+        child: const MaterialApp(home: MenuScreen()),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('Current order'), findsOneWidget);
+      expect(find.text('Stuffed Crust (+Rs 300) · Olives (+Rs 100)'), findsOneWidget);
+      expect(find.text('Less spicy'), findsOneWidget);
+      expect(find.text('1 × Fries'), findsOneWidget);
+      expect(find.text('2 items · Rs 2,200'), findsOneWidget);
+      await t.tap(find.byTooltip('Increase quantity').last);
+      await t.pumpAndSettle();
+      expect(find.text('2 × Fries'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });
