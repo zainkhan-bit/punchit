@@ -8,6 +8,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/ui_kit.dart';
 import 'manager_nav.dart';
 import 'order_history_screen.dart';
+import '../../widgets/admin_guard.dart';
 
 class DailyReportScreen extends StatefulWidget {
   const DailyReportScreen({super.key});
@@ -92,6 +93,7 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     return Scaffold(
       bottomNavigationBar: RoleBottomNav(
         items: managerNavItems,

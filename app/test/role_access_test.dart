@@ -12,6 +12,17 @@ import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/providers/order_provider.dart';
 import 'package:punchit_app/screens/admin/admin_home_screen.dart';
+import 'package:punchit_app/screens/admin/categories_screen.dart';
+import 'package:punchit_app/screens/admin/daily_report_screen.dart';
+import 'package:punchit_app/screens/admin/floor_screen.dart';
+import 'package:punchit_app/screens/admin/inventory_screen.dart';
+import 'package:punchit_app/screens/admin/modifier_groups_screen.dart';
+import 'package:punchit_app/screens/admin/order_history_screen.dart';
+import 'package:punchit_app/screens/admin/product_form_screen.dart';
+import 'package:punchit_app/screens/admin/products_screen.dart';
+import 'package:punchit_app/screens/admin/restaurant_settings_screen.dart';
+import 'package:punchit_app/screens/admin/stations_screen.dart';
+import 'package:punchit_app/screens/admin/tax_settings_screen.dart';
 import 'package:punchit_app/screens/admin/staff_screen.dart';
 import 'package:punchit_app/screens/admin/super_admin_screen.dart';
 import 'package:punchit_app/screens/kitchen/kitchen_queue_screen.dart';
@@ -254,6 +265,70 @@ void main() {
       await login(t, 'S102');
       expect(find.text('Is role ka access abhi available nahi'), findsOneWidget);
       expect(find.text('Hello, Hamza'), findsNothing);
+    });
+  });
+
+  group('Admin screens guard', () {
+    final screens = <String, Widget>{
+      'AdminHome': const AdminHomeScreen(),
+      'Products': const ProductsScreen(),
+      'ProductForm': const ProductFormScreen(),
+      'Categories': const CategoriesScreen(),
+      'ModifierGroups': const ModifierGroupsScreen(),
+      'Staff': const StaffScreen(),
+      'DailyReport': const DailyReportScreen(),
+      'OrderHistory': const OrderHistoryScreen(),
+      'RestaurantSettings': const RestaurantSettingsScreen(),
+      'TaxSettings': const TaxSettingsScreen(),
+      'Stations': const StationsScreen(),
+      'Floor': const FloorScreen(),
+      'Inventory': const InventoryScreen(),
+    };
+
+    Future<void> openAs(WidgetTester t, Staff staff, Widget screen) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          Provider<PosRepository>.value(value: MockPosRepository(latency: Duration.zero)),
+          ChangeNotifierProvider(create: (_) => OrderProvider()..login(staff)),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen)),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await t.tap(find.text('Open'));
+      await t.pumpAndSettle();
+    }
+
+    const server = Staff(id: 1, employeeCode: 'S101', name: 'Ali', role: StaffRoles.server);
+    const manager = Staff(id: 5, employeeCode: 'M201', name: 'Zain', role: StaffRoles.manager);
+
+    for (final entry in screens.entries) {
+      testWidgets('Server ${entry.key} direct khole to Access nahi hai', (t) async {
+        await openAs(t, server, entry.value);
+        expect(find.text('Access nahi hai'), findsOneWidget);
+        await t.tap(find.text('Go back'));
+        await t.pumpAndSettle();
+        expect(find.text('Open'), findsOneWidget);
+      });
+    }
+
+    testWidgets('Manager ko Products aur Staff khulti hain', (t) async {
+      await openAs(t, manager, const ProductsScreen());
+      expect(find.text('Access nahi hai'), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      await openAs(t, manager, const StaffScreen());
+      expect(find.text('Access nahi hai'), findsNothing);
+      expect(find.text('Staff & access'), findsOneWidget);
     });
   });
 }

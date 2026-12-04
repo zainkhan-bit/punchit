@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
 import '../../widgets/ui_kit.dart';
+import '../../widgets/admin_guard.dart';
 
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});
@@ -92,6 +93,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     const demo = kDebugMode && bool.fromEnvironment('PUNCHIT_DEMO_MODE');
     if (!demo) {
       return const Scaffold(

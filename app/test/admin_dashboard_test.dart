@@ -9,6 +9,8 @@ import 'package:punchit_app/providers/order_provider.dart';
 import 'package:punchit_app/screens/admin/admin_home_screen.dart';
 import 'package:punchit_app/screens/admin/daily_report_screen.dart';
 
+import 'as_manager.dart';
+
 const _employee = Staff(
   id: 1,
   employeeCode: 'TEST',
@@ -132,10 +134,10 @@ void main() {
       ..fail = true
       ..today = 0;
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(Provider<PosRepository>.value(
+    await tester.pumpWidget(asManager(Provider<PosRepository>.value(
       value: repository,
       child: MaterialApp(theme: AppTheme.light, home: const DailyReportScreen()),
-    ));
+    )));
     await tester.pumpAndSettle();
     expect(find.text('Could not load the daily report.'), findsOneWidget);
     repository.fail = false;

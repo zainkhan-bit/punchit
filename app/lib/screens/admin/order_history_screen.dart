@@ -6,6 +6,7 @@ import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/order_card.dart';
 import '../../widgets/ui_kit.dart';
+import '../../widgets/admin_guard.dart';
 
 class OrderHistoryScreen extends StatefulWidget {
   const OrderHistoryScreen({super.key});
@@ -36,6 +37,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     final total = _orders.fold(0.0, (sum, o) => sum + o.total);
 
     return Scaffold(

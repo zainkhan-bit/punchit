@@ -6,6 +6,7 @@ import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../widgets/ui_kit.dart';
+import '../../widgets/admin_guard.dart';
 
 class StationsScreen extends StatefulWidget {
   const StationsScreen({super.key});
@@ -80,6 +81,7 @@ class _StationsScreenState extends State<StationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Kitchen Stations')),

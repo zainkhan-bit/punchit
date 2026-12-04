@@ -15,6 +15,7 @@ import 'inventory_screen.dart';
 import 'manager_nav.dart';
 import 'staff_screen.dart';
 import 'super_admin_screen.dart';
+import '../../widgets/admin_guard.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -94,6 +95,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     final staff = context.watch<OrderProvider>().loggedInStaff;
     final theme = Theme.of(context);
     final average = _sales == null || _paidCount == null || _paidCount == 0
