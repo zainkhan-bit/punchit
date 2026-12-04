@@ -152,7 +152,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
   @override
   Widget build(BuildContext context) {
     final role = context.watch<OrderProvider?>()?.loggedInStaff?.role;
-    final allowed = role == StaffRoles.superAdmin || role == StaffRoles.owner;
+    final allowed = role == StaffRoles.superAdmin;
     final demo = kDebugMode &&
         const bool.fromEnvironment('PUNCHIT_DEMO_MODE') &&
         context.read<PosRepository?>() is MockPosRepository;
@@ -169,7 +169,7 @@ class _SuperAdminScreenState extends State<SuperAdminScreen> {
                     child: Text(
                       allowed
                           ? 'Live tenant management and subscription billing are unavailable.'
-                          : 'This dashboard requires owner or Super Admin access.',
+                          : 'This dashboard requires Super Admin access.',
                       textAlign: TextAlign.center,
                     ),
                   ),

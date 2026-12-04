@@ -8,6 +8,8 @@ import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/providers/order_provider.dart';
+import 'package:punchit_app/screens/admin/admin_home_screen.dart';
+import 'package:punchit_app/screens/admin/super_admin_screen.dart';
 import 'package:punchit_app/screens/kitchen/kitchen_queue_screen.dart';
 
 import 'server_flow_test.dart' show login, phone;
@@ -134,6 +136,50 @@ void main() {
         repo.updateKitchenStatus(999, KitchenStatus.ready, actorId: 4),
         throwsA(isA<PosRuleException>()),
       );
+    });
+  });
+
+  group('Super Admin', () {
+    const superAdmin = Staff(id: 77, employeeCode: 'SA01', name: 'Platform', role: StaffRoles.superAdmin);
+    const owner = Staff(id: 6, employeeCode: 'O301', name: 'Owner', role: StaffRoles.owner);
+
+    Future<void> open(WidgetTester t, Staff staff, Widget screen) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          Provider<PosRepository>.value(value: MockPosRepository(latency: Duration.zero)),
+          ChangeNotifierProvider(create: (_) => OrderProvider()..login(staff)),
+        ],
+        child: MaterialApp(home: screen),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    Future<bool> hasPlatformLinks(WidgetTester t, Staff staff) async {
+      await open(t, staff, const AdminHomeScreen());
+      final scrollable = find.byType(Scrollable).first;
+      await t.scrollUntilVisible(find.text('Restaurant settings'), 200, scrollable: scrollable);
+      await t.drag(scrollable, const Offset(0, -600));
+      await t.pumpAndSettle();
+      final card = find.text('Super Admin & SaaS Dashboard').evaluate().isNotEmpty;
+      t.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+      await t.pumpAndSettle();
+      final drawer = find.text('Super Admin Portal').evaluate().isNotEmpty;
+      expect(card, drawer, reason: 'card and drawer should agree');
+      await t.pumpWidget(const SizedBox());
+      return card;
+    }
+
+    testWidgets('Owner ko Super Admin nahi dikhta, super_admin ko dikhta hai', (t) async {
+      expect(await hasPlatformLinks(t, owner), isFalse);
+      expect(await hasPlatformLinks(t, superAdmin), isTrue);
+    });
+
+    testWidgets('Owner SuperAdminScreen direct khole to access nahi', (t) async {
+      await open(t, owner, const SuperAdminScreen());
+      expect(find.text('This dashboard requires Super Admin access.'), findsOneWidget);
     });
   });
 }

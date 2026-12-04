@@ -99,8 +99,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final average = _sales == null || _paidCount == null || _paidCount == 0
         ? null
         : _sales! / _paidCount!;
-    final hasPlatformLink =
-        staff?.role == StaffRoles.superAdmin || staff?.role == StaffRoles.owner;
+    final hasPlatformLink = staff?.role == StaffRoles.superAdmin;
 
     return Scaffold(
       drawer: const AppDrawer(),

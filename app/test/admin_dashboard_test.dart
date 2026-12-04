@@ -120,11 +120,8 @@ void main() {
         await tester.pumpAndSettle();
 
         await _scrollTo(tester, find.text('Inventory & procurement'));
-        if (mode == ThemeMode.dark) {
-          await _scrollTo(tester, find.text('Super Admin & SaaS Dashboard'));
-        } else {
-          expect(find.text('Super Admin & SaaS Dashboard'), findsNothing);
-        }
+        // Only super_admin sees the platform link; owner and manager do not.
+        expect(find.text('Super Admin & SaaS Dashboard'), findsNothing);
         expect(tester.takeException(), isNull);
       });
     }

@@ -135,7 +135,7 @@ class AppDrawer extends StatelessWidget {
                     ),
                   ],
 
-                  if (staff?.role == StaffRoles.superAdmin || staff?.role == StaffRoles.owner) ...[
+                  if (staff?.role == StaffRoles.superAdmin) ...[
                     const Divider(height: 20),
                     Padding(
                       padding: const EdgeInsets.only(left: 12, bottom: 4),
