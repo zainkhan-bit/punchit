@@ -75,7 +75,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
       _orders.where((order) => order.kitchenStatus == status);
 
   Future<void> _setStatus(int orderId, KitchenStatus expected) async {
-    if (_busyId != null) return;
+    if (_busyId != null || !_canAct) return;
     final order = _orders.where((order) => order.id == orderId).firstOrNull;
     if (order == null || order.kitchenStatus != expected) {
       setState(() {
@@ -98,7 +98,8 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
       _banner = null;
     });
     try {
-      await _repository.updateKitchenStatus(orderId, status);
+      final actor = context.read<OrderProvider>().loggedInStaff!;
+      await _repository.updateKitchenStatus(orderId, status, actorId: actor.id);
       if (!mounted) return;
       setState(() {
         _banner = switch (status) {
@@ -226,11 +227,15 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
     );
   }
 
+  // Other roles may still reach this screen; they get a read-only queue.
+  bool get _canAct => context.read<OrderProvider>().loggedInStaff?.canRunKitchen == true;
+
   Widget _ticket(PlacedOrder order) {
     final status = order.kitchenStatus;
     return _TicketCard(
       order: order,
       busy: _busyId == order.id,
+      showAction: _canAct,
       onAction: _busyId == null && !_loadFailed
           ? () => _setStatus(order.id, status)
           : null,
@@ -241,11 +246,13 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
 class _TicketCard extends StatelessWidget {
   final PlacedOrder order;
   final bool busy;
+  final bool showAction;
   final VoidCallback? onAction;
 
   const _TicketCard({
     required this.order,
     required this.busy,
+    required this.showAction,
     required this.onAction,
   });
 
@@ -287,7 +294,8 @@ class _TicketCard extends StatelessWidget {
             ],
           ],
           const SizedBox(height: 12),
-          PrimaryButton(label: actionLabel, loading: busy, onPressed: onAction),
+          if (showAction)
+            PrimaryButton(label: actionLabel, loading: busy, onPressed: onAction),
         ],
       ),
     );

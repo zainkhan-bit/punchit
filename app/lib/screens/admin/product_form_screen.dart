@@ -5,6 +5,7 @@ import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
+import '../../widgets/admin_guard.dart';
 
 class ProductFormScreen extends StatefulWidget {
   final MenuItem? existing;
@@ -121,6 +122,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     final t = Theme.of(context).textTheme;
 
     return Scaffold(

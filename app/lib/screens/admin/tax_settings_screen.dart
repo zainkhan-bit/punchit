@@ -7,6 +7,7 @@ import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../widgets/ui_kit.dart';
+import '../../widgets/admin_guard.dart';
 
 class TaxSettingsScreen extends StatefulWidget {
   const TaxSettingsScreen({super.key});
@@ -121,6 +122,7 @@ class _TaxSettingsScreenState extends State<TaxSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
 

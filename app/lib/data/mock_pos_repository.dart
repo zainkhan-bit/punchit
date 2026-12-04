@@ -366,6 +366,7 @@ class MockPosRepository implements PosRepository {
     final code = employeeCode.trim().toUpperCase();
     for (final s in _staff) {
       if (s.employeeCode.toUpperCase() == code && s.isActive && _pins[s.id] == pin) {
+        _require(StaffRoles.canSignIn(s.role), 'Is role ka access abhi available nahi');
         return s;
       }
     }
@@ -471,8 +472,11 @@ class MockPosRepository implements PosRepository {
   }
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus status) async {
+  Future<void> updateKitchenStatus(int orderId, KitchenStatus status, {required int actorId}) async {
     await Future.delayed(_delay);
+    final actor = _staff.where((s) => s.id == actorId).firstOrNull;
+    _require(actor != null && actor.isActive && actor.canRunKitchen,
+        'Sirf kitchen ya manager order ka status badal sakta hai');
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
     _require(o != null, 'Order nahi mila');
     _require(o!.isActive, 'Order #$orderId band ho chuka hai');
@@ -747,6 +751,9 @@ class MockPosRepository implements PosRepository {
     if (newPin != null) _require(RegExp(r'^\d{4}$').hasMatch(newPin), 'PIN 4 digits ka ho');
 
     final old = _staff.where((x) => x.id == s.id).firstOrNull;
+    if (old?.role != s.role) {
+      _require(StaffRoles.assignable.contains(s.role), 'Yeh role abhi assign nahi ho sakta');
+    }
     final wasActiveAdmin = old != null && old.isActive && old.isAdmin;
     final staysActiveAdmin = s.isActive && s.isAdmin;
     if (wasActiveAdmin && !staysActiveAdmin) {

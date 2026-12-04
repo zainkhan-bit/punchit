@@ -9,6 +9,8 @@ import 'package:punchit_app/providers/order_provider.dart';
 import 'package:punchit_app/screens/admin/admin_home_screen.dart';
 import 'package:punchit_app/screens/admin/daily_report_screen.dart';
 
+import 'as_manager.dart';
+
 const _employee = Staff(
   id: 1,
   employeeCode: 'TEST',
@@ -120,11 +122,8 @@ void main() {
         await tester.pumpAndSettle();
 
         await _scrollTo(tester, find.text('Inventory & procurement'));
-        if (mode == ThemeMode.dark) {
-          await _scrollTo(tester, find.text('Super Admin & SaaS Dashboard'));
-        } else {
-          expect(find.text('Super Admin & SaaS Dashboard'), findsNothing);
-        }
+        // Only super_admin sees the platform link; owner and manager do not.
+        expect(find.text('Super Admin & SaaS Dashboard'), findsNothing);
         expect(tester.takeException(), isNull);
       });
     }
@@ -135,10 +134,10 @@ void main() {
       ..fail = true
       ..today = 0;
     final semantics = tester.ensureSemantics();
-    await tester.pumpWidget(Provider<PosRepository>.value(
+    await tester.pumpWidget(asManager(Provider<PosRepository>.value(
       value: repository,
       child: MaterialApp(theme: AppTheme.light, home: const DailyReportScreen()),
-    ));
+    )));
     await tester.pumpAndSettle();
     expect(find.text('Could not load the daily report.'), findsOneWidget);
     repository.fail = false;

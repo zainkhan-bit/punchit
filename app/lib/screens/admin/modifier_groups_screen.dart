@@ -6,6 +6,7 @@ import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../widgets/ui_kit.dart';
+import '../../widgets/admin_guard.dart';
 
 class ModifierGroupsScreen extends StatefulWidget {
   const ModifierGroupsScreen({super.key});
@@ -85,6 +86,7 @@ class _ModifierGroupsScreenState extends State<ModifierGroupsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     return Scaffold(
       appBar: AppBar(title: const Text('Toppings & Options')),
       floatingActionButton: FloatingActionButton.extended(

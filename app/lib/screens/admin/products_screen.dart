@@ -8,6 +8,7 @@ import '../../widgets/admin_widgets.dart';
 import '../../widgets/ui_kit.dart';
 import 'manager_nav.dart';
 import 'product_form_screen.dart';
+import '../../widgets/admin_guard.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -125,6 +126,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     final visible = _visible;
     final colors = Theme.of(context).colorScheme;
     final unavailable = _items.where((i) => !i.isAvailable).length;

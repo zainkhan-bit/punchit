@@ -18,6 +18,11 @@ class StaffRoles {
   static const inventoryManager = 'inventory_manager';
   static const accountant = 'accountant';
 
+  /// Roles that can be assigned now; the others stay only for older records.
+  static const assignable = [server, kitchen, manager, owner];
+
+  static bool canSignIn(String role) => assignable.contains(role) || role == superAdmin;
+
   static const all = [
     superAdmin,
     owner,
@@ -62,6 +67,9 @@ class Staff {
       role == StaffRoles.manager ||
       role == StaffRoles.owner ||
       role == StaffRoles.superAdmin;
+
+  /// Kitchen staff and admins can move tickets through the kitchen.
+  bool get canRunKitchen => role == StaffRoles.kitchen || isAdmin;
 
   factory Staff.fromJson(Map<String, dynamic> j) => Staff(
     id: j['id'],

@@ -7,6 +7,8 @@ import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/screens/admin/floor_screen.dart';
 import 'package:punchit_app/screens/admin/inventory_screen.dart';
 
+import 'as_manager.dart';
+
 void main() {
   for (final mode in [ThemeMode.light, ThemeMode.dark]) {
     for (final width in [320.0, 360.0, 390.0, 430.0]) {
@@ -19,7 +21,7 @@ void main() {
 
         final repository = MockPosRepository(latency: Duration.zero);
         Future<void> open(Widget screen) async {
-          await tester.pumpWidget(Provider<PosRepository>.value(
+          await tester.pumpWidget(asManager(Provider<PosRepository>.value(
             value: repository,
             child: MaterialApp(
               key: ValueKey(screen.runtimeType),
@@ -28,7 +30,7 @@ void main() {
               themeMode: mode,
               home: screen,
             ),
-          ));
+          )));
           await tester.pumpAndSettle();
         }
 

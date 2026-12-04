@@ -13,6 +13,7 @@ import 'manager_nav.dart';
 import 'modifier_groups_screen.dart';
 import 'stations_screen.dart';
 import 'tax_settings_screen.dart';
+import '../../widgets/admin_guard.dart';
 
 class RestaurantSettingsScreen extends StatefulWidget {
   const RestaurantSettingsScreen({super.key});
@@ -107,6 +108,7 @@ class _RestaurantSettingsScreenState extends State<RestaurantSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canUseAdmin(context)) return const NoAccessScreen();
     final taxText = _methods.map((m) => '${m.name} ${_pct(m.taxPercent)}%').join(' · ');
 
     return Scaffold(

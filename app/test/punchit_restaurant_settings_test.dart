@@ -7,6 +7,8 @@ import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/screens/admin/restaurant_settings_screen.dart';
 
+import 'as_manager.dart';
+
 class _SettingsRepository extends MockPosRepository {
   _SettingsRepository() : super(latency: Duration.zero);
 
@@ -30,7 +32,7 @@ void main() {
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
         final repo = _SettingsRepository();
-        await tester.pumpWidget(Provider<PosRepository>.value(
+        await tester.pumpWidget(asManager(Provider<PosRepository>.value(
           value: repo,
           child: MaterialApp(
             home: const RestaurantSettingsScreen(),
@@ -38,7 +40,7 @@ void main() {
             darkTheme: AppTheme.dark,
             themeMode: mode,
           ),
-        ));
+        )));
         await tester.pumpAndSettle();
         expect(find.text('Could not load restaurant details.'), findsOneWidget);
         repo.fail = false;

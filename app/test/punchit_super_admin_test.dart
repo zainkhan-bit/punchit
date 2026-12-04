@@ -37,8 +37,11 @@ void main() {
           ),
         ));
         await tester.pumpAndSettle();
-        expect(find.text('This dashboard requires owner or Super Admin access.'), findsOneWidget);
-        login(mode == ThemeMode.light ? StaffRoles.owner : StaffRoles.superAdmin);
+        expect(find.text('This dashboard requires Super Admin access.'), findsOneWidget);
+        login(StaffRoles.owner);
+        await tester.pumpAndSettle();
+        expect(find.text('This dashboard requires Super Admin access.'), findsOneWidget);
+        login(StaffRoles.superAdmin);
         await tester.pumpAndSettle();
         if (demo) {
           expect(find.text('Sample data · Changes reset when you leave'), findsOneWidget);

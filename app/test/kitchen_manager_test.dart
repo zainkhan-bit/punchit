@@ -71,7 +71,7 @@ class _KitchenRepository extends MockPosRepository {
   }
 
   @override
-  Future<void> updateKitchenStatus(int orderId, KitchenStatus next) async {
+  Future<void> updateKitchenStatus(int orderId, KitchenStatus next, {required int actorId}) async {
     writes++;
     await response?.future;
     status = next;
@@ -92,7 +92,8 @@ Future<void> _openQueue(
   await tester.pumpWidget(MultiProvider(
     providers: [
       Provider<PosRepository>.value(value: repository),
-      ChangeNotifierProvider(create: (_) => OrderProvider()),
+      ChangeNotifierProvider(create: (_) => OrderProvider()
+        ..login(const Staff(id: 4, employeeCode: 'K101', name: 'Bilal', role: StaffRoles.kitchen))),
     ],
     child: MaterialApp(
       theme: AppTheme.light,

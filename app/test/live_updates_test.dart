@@ -29,7 +29,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Ready to serve'), findsOneWidget);
 
-    final update = repo.updateKitchenStatus(998, KitchenStatus.served);
+    final update = repo.updateKitchenStatus(998, KitchenStatus.served, actorId: 4);
     await t.pump(const Duration(seconds: 1));
     await update;
     await t.pumpAndSettle();
