@@ -332,4 +332,57 @@ void main() {
       expect(loggedIn(t)?.employeeCode, 'M201');
     });
   });
+
+  group('Cancel', () {
+    bothRepos('Server reject, owner se cancel: table free, kitchen dismiss', (repo) async {
+      await expectLater(repo.cancelOrder(998, approverId: 1, reason: 'Customer chala gaya'),
+          rule('Sirf manager ya owner cancel kar sakta hai'));
+      await expectLater(repo.cancelOrder(998, approverId: 6, reason: ''), rule('Cancel ki wajah likho'));
+
+      await repo.cancelOrder(998, approverId: 6, reason: 'Customer chala gaya');
+      final o = await orderOf(repo, 998);
+      expect(o.status, OrderStatus.cancelled);
+      expect(o.cancelled!.approverName, 'Owner');
+      expect(o.cancelled!.reason, 'Customer chala gaya');
+      expect(o.isActive, isFalse);
+      expect((await repo.getTables(1)).firstWhere((t) => t.tableNumber == 2).status, TableStatus.free);
+      expect((await repo.getOrders(activeOnly: true)).any((x) => x.id == 998), isFalse);
+
+      await expectLater(repo.cancelOrder(998, approverId: 6, reason: 'x'), rule('Order #998 cancel ho chuka hai'));
+      await expectLater(repo.updateKitchenStatus(998, 1, KitchenStatus.preparing, actorId: 4),
+          rule('Order #998 band ho chuka hai'));
+      await repo.updateKitchenStatus(998, 1, KitchenStatus.served, actorId: 4); // Dismiss
+    });
+
+    bothRepos('Paid order cancel nahi hota', (repo) async {
+      await expectLater(repo.cancelOrder(996, approverId: 6, reason: 'x'),
+          rule('Order #996 ki payment ho chuki hai, cancel nahi ho sakta'));
+    });
+  });
+
+  group('Cancel UI', () {
+    testWidgets('Server ke phone pe owner PIN se cancel, kitchen pe CANCELLED aur Dismiss', (t) async {
+      t.view.physicalSize = const Size(390 * 3, 844 * 3);
+      t.view.devicePixelRatio = 3;
+      addTearDown(t.view.reset);
+      final repo = MockPosRepository(latency: Duration.zero);
+      await t.pumpWidget(phone(repo));
+      await login(t, 'S102');
+      await tap(t, find.textContaining('#999'));
+      await tapText(t, 'Cancel order');
+      await t.enterText(find.widgetWithText(TextField, 'Manager/Owner ID'), 'O301');
+      await t.enterText(find.widgetWithText(TextField, 'PIN'), '1234');
+      await t.enterText(find.widgetWithText(TextField, 'Reason (required)'), 'Customer chala gaya');
+      await tap(t, find.widgetWithText(FilledButton, 'Cancel order'));
+      expect(find.text('Order cancelled.'), findsOneWidget);
+      expect(find.textContaining('Cancelled by Owner · Customer chala gaya'), findsOneWidget);
+      expect(find.text('Collect payment'), findsNothing);
+
+      await t.pumpWidget(phone(repo));
+      await login(t, 'K101');
+      expect(find.text('CANCELLED'), findsOneWidget);
+      await tapText(t, 'Dismiss');
+      expect(find.textContaining('#999 / '), findsNothing);
+    });
+  });
 }

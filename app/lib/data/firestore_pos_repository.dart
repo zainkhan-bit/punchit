@@ -200,6 +200,10 @@ class FirestorePosRepository implements PosRepository {
           approverId: approverId, reason: reason, quantity: quantity));
 
   @override
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) =>
+      _write((e) => e.cancelOrder(orderId, approverId: approverId, reason: reason));
+
+  @override
   Future<AppSettings> getSettings() => _engine.getSettings();
 
   @override

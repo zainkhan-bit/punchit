@@ -244,6 +244,13 @@ class HttpPosRepository implements PosRepository {
     _notify();
   }
 
+  // shortcut: no backend endpoint for cancel yet, so this stays on the local engine.
+  @override
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) async {
+    await _fallbackEngine.cancelOrder(orderId, approverId: approverId, reason: reason);
+    _notify();
+  }
+
   @override
   Future<void> updateKitchenStatus(int orderId, int batch, KitchenStatus status, {required int actorId}) async {
     try {

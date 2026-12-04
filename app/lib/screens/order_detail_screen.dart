@@ -92,6 +92,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (ok && mounted) setState(() => _done = '${line.item.name} voided.');
   }
 
+  Future<void> _cancel(PlacedOrder order) async {
+    final ok = await showApprovalDialog(
+      context,
+      title: 'Cancel order #${order.id}?',
+      actionLabel: 'Cancel order',
+      onApprove: (approverId, reason, _) =>
+          _repository.cancelOrder(order.id, approverId: approverId, reason: reason),
+    );
+    if (ok && mounted) setState(() => _done = 'Order cancelled.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final order = _order;
@@ -147,6 +158,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         const SizedBox(height: 8),
                       ],
                       NoteBanner(text: order.statusLabel),
+                      if (order.cancelled case final c?) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          'Cancelled by ${c.approverName} · ${c.reason} · ${timeLabel(c.at)}',
+                          style: TextStyle(color: Theme.of(context).colorScheme.error),
+                        ),
+                      ],
                       const SizedBox(height: 12),
                       for (final ticket in order.tickets) ...[
                         _TicketSection(
@@ -157,6 +175,17 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                         const SizedBox(height: 12),
                       ],
                       InfoCard(child: AmountRow('Subtotal', rs(order.subtotal), bold: true)),
+                      if (canVoid) ...[
+                        const SizedBox(height: 12),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            foregroundColor: Theme.of(context).colorScheme.error,
+                          ),
+                          onPressed: () => _cancel(order),
+                          icon: const Icon(Icons.cancel_outlined),
+                          label: const Text('Cancel order'),
+                        ),
+                      ],
                     ],
                   ],
                 ),

@@ -578,6 +578,21 @@ class MockPosRepository implements PosRepository {
   }
 
   @override
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) async {
+    await Future.delayed(_delay);
+    final approval = _approval(approverId, reason, 'cancel');
+    _require(approval.reason.isNotEmpty, 'Cancel ki wajah likho');
+    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, cancel nahi ho sakta');
+    o
+      ..status = OrderStatus.cancelled
+      ..cancelled = approval
+      ..closedAt = approval.at;
+    final i = _tables.indexWhere((t) => t.id == o.table?.id);
+    if (i != -1) _tables[i] = _tables[i].withStatus(TableStatus.free);
+    _changed();
+  }
+
+  @override
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false}) async {
     await Future.delayed(_delay);
     final list = activeOnly ? _orders.where((o) => o.isActive) : _orders;

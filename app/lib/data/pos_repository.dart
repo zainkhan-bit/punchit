@@ -49,6 +49,10 @@ abstract class PosRepository {
   Future<void> voidItem(int orderId, int lineId,
       {required int approverId, required String reason, int? quantity});
 
+  /// Cancels an unpaid order: frees its table and keeps it out of sales.
+  /// [approverId] must be an active manager or owner.
+  Future<void> cancelOrder(int orderId, {required int approverId, required String reason});
+
   Future<AppSettings> getSettings();
 
   Future<List<PlacedOrder>> getOrders({bool activeOnly = false});
