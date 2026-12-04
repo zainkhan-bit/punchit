@@ -1,9 +1,26 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:punchit_app/data/pos_repository.dart';
+import 'package:punchit_app/models/models.dart';
+import 'package:punchit_app/widgets/ui_kit.dart';
+import 'package:punchit_app/screens/admin/categories_screen.dart';
+import 'package:punchit_app/screens/admin/daily_report_screen.dart';
+import 'package:punchit_app/screens/admin/floor_screen.dart';
+import 'package:punchit_app/screens/admin/inventory_screen.dart';
+import 'package:punchit_app/screens/admin/modifier_groups_screen.dart';
+import 'package:punchit_app/screens/admin/order_history_screen.dart';
+import 'package:punchit_app/screens/admin/product_form_screen.dart';
+import 'package:punchit_app/screens/admin/products_screen.dart';
+import 'package:punchit_app/screens/admin/restaurant_settings_screen.dart';
+import 'package:punchit_app/screens/admin/staff_screen.dart';
+import 'package:punchit_app/screens/admin/stations_screen.dart';
+import 'package:punchit_app/screens/admin/tax_settings_screen.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 
-import 'server_flow_test.dart' show phone;
+import 'as_manager.dart';
+import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText;
 
 const portrait = Size(360, 800);
 const landscape = Size(800, 360);
@@ -37,6 +54,154 @@ void main() {
       expect(t.getSize(find.byType(Scaffold).first).width, 480);
       expect(innerWidth(t), 480);
       debugDefaultTargetPlatformOverride = null;
+    });
+  });
+
+  for (final (name, size) in [('portrait', portrait), ('landscape', landscape)]) {
+    group(name, () {
+      testWidgets('Server: login se receipt tak overflow nahi', (t) async {
+        setScreen(t, size);
+        await t.pumpWidget(phone(MockPosRepository(latency: Duration.zero)));
+        await login(t, 'S101');
+        await tapText(t, 'New dine-in order');
+        await tapText(t, 'T01 · Available');
+        await tapText(t, 'Continue to menu');
+        await tapText(t, 'Chicken Tikka Pizza (M)');
+        await tapText(t, 'Stuffed Crust +Rs 300');
+        await tap(t, find.textContaining('Add 1 to order'));
+        // Back to the top of the menu, where the search field is.
+        await t.fling(find.byType(ListView).first, const Offset(0, 2000), 3000);
+        await t.pumpAndSettle();
+        await quickAdd(t, 'Fries');
+        await tap(t, find.textContaining('View order'));
+        await tapText(t, 'Send to kitchen');
+        expect(find.text('Sent to kitchen'), findsWidgets);
+        await tapText(t, 'View active orders');
+        await tap(t, find.textContaining('#998'));
+        await tapText(t, 'Collect payment');
+        final cashField = find.byKey(const ValueKey('cash-received'));
+        await t.scrollUntilVisible(cashField, 100,
+            scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
+        await t.enterText(cashField, '5000');
+        await t.pumpAndSettle();
+        await tap(t, find.widgetWithText(FilledButton, 'Confirm cash payment'));
+        expect(find.text('Payment successful'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('Kitchen queue overflow nahi', (t) async {
+        setScreen(t, size);
+        await t.pumpWidget(phone(MockPosRepository(latency: Duration.zero)));
+        await login(t, 'K101');
+        expect(find.text('Kitchen queue'), findsOneWidget);
+        await tapText(t, 'Ready');
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('Manager home overflow nahi', (t) async {
+        setScreen(t, size);
+        await t.pumpWidget(phone(MockPosRepository(latency: Duration.zero)));
+        await login(t, 'M201');
+        expect(find.text('Restaurant overview'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+
+      final admin = <String, Widget>{
+        'Products': const ProductsScreen(),
+        'ProductForm': const ProductFormScreen(),
+        'Categories': const CategoriesScreen(),
+        'ModifierGroups': const ModifierGroupsScreen(),
+        'Staff': const StaffScreen(),
+        'DailyReport': const DailyReportScreen(),
+        'OrderHistory': const OrderHistoryScreen(),
+        'RestaurantSettings': const RestaurantSettingsScreen(),
+        'TaxSettings': const TaxSettingsScreen(),
+        'Stations': const StationsScreen(),
+        'Floor': const FloorScreen(),
+        'Inventory': const InventoryScreen(),
+      };
+      for (final e in admin.entries) {
+        testWidgets('Admin ${e.key} overflow nahi', (t) async {
+          setScreen(t, size);
+          await t.pumpWidget(asManager(Provider<PosRepository>.value(
+            value: MockPosRepository(latency: Duration.zero),
+            child: MaterialApp(home: e.value),
+          )));
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+        });
+      }
+    });
+  }
+
+  testWidgets('Kitchen landscape mein tickets columns mein, portrait mein ek ke neeche ek', (t) async {
+    final repo = MockPosRepository(latency: Duration.zero);
+    final fries = (await t.runAsync(repo.getMenuItems))!.firstWhere((i) => i.name == 'Fries');
+    await t.runAsync(() => repo.placeOrder(
+        type: OrderType.takeaway, serverId: 1, items: [CartItem(item: fries, modifiers: [])]));
+    Offset at(int id) =>
+        t.getTopLeft(find.ancestor(of: find.textContaining('#$id / '), matching: find.byType(InfoCard)).first);
+
+    setScreen(t, landscape);
+    await t.pumpWidget(phone(repo));
+    await login(t, 'K101');
+    expect(at(999).dy, at(1001).dy);
+    expect(at(1001).dx, greaterThan(at(999).dx));
+
+    setScreen(t, portrait);
+    await t.pumpAndSettle();
+    expect(at(1001).dy, greaterThan(at(999).dy));
+    expect(t.takeException(), isNull);
+  });
+
+  group('Rotate pe state qaim', () {
+    testWidgets('Login fields, cart aur cash amount', (t) async {
+      setScreen(t, portrait);
+      await t.pumpWidget(phone(MockPosRepository(latency: Duration.zero)));
+      await t.enterText(find.byType(TextFormField).at(0), 'S101');
+      setScreen(t, landscape);
+      await t.pumpAndSettle();
+      expect(find.text('S101'), findsOneWidget);
+      await t.enterText(find.byType(TextFormField).at(1), '1234');
+      setScreen(t, portrait);
+      await t.pumpAndSettle();
+      await tapText(t, 'Sign in');
+      expect(find.text('Hello, Ali'), findsOneWidget);
+
+      await tapText(t, 'Takeaway');
+      await quickAdd(t, 'Fries');
+      await quickAdd(t, 'Fries');
+      expect(find.text('2 items · Rs 700'), findsOneWidget);
+      setScreen(t, landscape);
+      await t.pumpAndSettle();
+      expect(find.text('2 × Fries'), findsOneWidget); // side panel
+      setScreen(t, portrait);
+      await t.pumpAndSettle();
+      expect(find.text('2 items · Rs 700'), findsOneWidget);
+
+      await tap(t, find.textContaining('View order'));
+      await t.enterText(find.widgetWithText(TextFormField, 'Customer name (optional)'), 'Sana');
+      setScreen(t, landscape);
+      await t.pumpAndSettle();
+      expect(find.text('Sana'), findsOneWidget);
+      expect(find.text('2 × Fries'), findsOneWidget);
+      await tapText(t, 'Send to kitchen');
+      await tapText(t, 'View active orders');
+      await tap(t, find.textContaining('#1001'));
+      await tapText(t, 'Collect payment');
+      setScreen(t, portrait);
+      await t.pumpAndSettle();
+      final cashField = find.byKey(const ValueKey('cash-received'));
+      await t.scrollUntilVisible(cashField, 100,
+          scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
+      await t.enterText(cashField, '2500');
+      setScreen(t, landscape);
+      await t.pumpAndSettle();
+      await t.scrollUntilVisible(cashField, 100,
+          scrollable: find.descendant(of: find.byType(ListView).last, matching: find.byType(Scrollable)).first);
+      expect(t.widget<EditableText>(find.descendant(of: cashField, matching: find.byType(EditableText))).controller.text,
+          '2500');
+      expect(t.takeException(), isNull);
     });
   });
 }
