@@ -65,6 +65,13 @@ flutter run
 
 > Rules sirf signed-in users ko data dete hain (`request.auth != null`). App har phone par Firebase **anonymous** sign-in karti hai, staff ka login PIN se hi hota hai. Yani bahar se bina app ke koi data nahi parh sakta, lekin jis ke paas app ho wo poora `punchit/state` parh/likh sakta hai, aur staff PIN bhi isi document mein hain. Asli restaurant ke liye har staff ka apna Firebase account aur PIN hash lagana zaroori hai.
 
+**Security limitations (demo)**
+
+- Saara data ek hi document (`punchit/state`) mein hai, is liye Firestore rules ye farq nahi kar sakte ke kaunsa staff kya badle. Role checks (kitchen status, admin screens) sirf app ke andar hain.
+- Har phone **anonymous** sign-in karta hai; Firebase ko pata nahi ke phone pe kaunsa staff login hai.
+- Staff PINs plain text mein isi document mein save hain.
+- Production plan: har staff ka apna Firebase Auth account (role custom claim ke saath), PIN hash, har order ka alag document, aur role-based Firestore rules.
+
 ---
 
 ## Screens (Figma ke mutabiq)
