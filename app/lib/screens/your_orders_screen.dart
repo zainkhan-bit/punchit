@@ -105,7 +105,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
         .where((order) => _matchesOrder(order, query));
 
     return Scaffold(
-      bottomNavigationBar: RoleBottomNav(
+      bottomNavigationBar: widget.recall ? null : RoleBottomNav(
         items: const [
           ...serverNavItems,
           NavItem(Icons.account_circle_outlined, 'Profile'),
@@ -128,7 +128,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                       : '${active.length} active · ${completed.length} paid',
               onBack: widget.recall ? null : () => openServerTab(context, 0),
             ),
-            Padding(
+            if (!widget.recall) Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
               child: PillTabs(
                 options: const ['Active', 'Completed'],
