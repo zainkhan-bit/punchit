@@ -54,9 +54,23 @@ void main() {
       matching: find.byTooltip('Add'),
     );
     await tap(t, addFries);
+    final draftButton = find.byWidgetPredicate(
+      (widget) => widget is PrimaryButton && widget.label.startsWith('View order ·'),
+    );
+    final draftLabel = t.widget<PrimaryButton>(draftButton).label;
     expect(find.text('Subtotal'), findsOneWidget);
     expect(t.getTopLeft(find.text('Current order')).dx,
         greaterThan(t.getTopLeft(find.text('Search menu')).dx));
+    await tapText(t, 'Recall Order');
+    expect(find.text('Recall pending orders'), findsOneWidget);
+    expect(find.text('Completed'), findsNothing);
+    await tap(t, find.ancestor(
+      of: find.textContaining('#998'),
+      matching: find.byType(OrderCard),
+    ));
+    await tapText(t, 'Keep draft');
+    expect(find.text('Current order'), findsOneWidget);
+    expect(t.widget<PrimaryButton>(draftButton).label, draftLabel);
   });
 
   group('Frame', () {
