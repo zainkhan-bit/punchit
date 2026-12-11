@@ -516,6 +516,12 @@ class _CartPanel extends StatelessWidget {
       shrinkWrap: maxListHeight != null,
       padding: const EdgeInsets.only(top: 10),
       children: [
+        if (recalled != null) ...[
+          Text('Already sent', style: theme.textTheme.labelLarge),
+          for (final line in recalled.liveItems)
+            AmountRow('${line.quantity} × ${line.item.name}', rs(line.lineTotal)),
+          const Divider(),
+        ],
         for (var i = 0; i < order.cart.length; i++)
           Padding(
             key: ObjectKey(order.cart[i]),
