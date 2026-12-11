@@ -28,6 +28,7 @@ class KitchenQueueScreen extends StatefulWidget {
 
 class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   List<_Kot> _tickets = [];
+  List<_Kot> _history = [];
   int _tab = 0;
   _QueueFilter _filter = _QueueFilter.all;
   String? _banner;
@@ -70,6 +71,12 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
               for (final ticket in order.tickets)
                 if (ticket.status != KitchenStatus.served) (order: order, ticket: ticket),
         ]..sort((a, b) => a.ticket.createdAt.compareTo(b.ticket.createdAt));
+        _history = [
+          for (final order in orders)
+            for (final ticket in order.tickets)
+              if (ticket.status == KitchenStatus.served)
+                (order: order, ticket: ticket),
+        ]..sort((a, b) => b.ticket.createdAt.compareTo(a.ticket.createdAt));
         _loading = false;
         _loadFailed = false;
       });
