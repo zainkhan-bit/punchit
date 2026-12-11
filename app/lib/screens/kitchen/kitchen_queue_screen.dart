@@ -319,7 +319,8 @@ class _TicketCard extends StatelessWidget {
     final (status, actionLabel) = switch (ticket.status) {
       KitchenStatus.pending => ('New', 'Start preparing'),
       KitchenStatus.preparing => ('Preparing', 'Mark ready'),
-      _ => ('Ready', order.isDineIn ? 'Mark served' : 'Handed over'),
+      KitchenStatus.ready => ('Ready', order.isDineIn ? 'Mark served' : 'Handed over'),
+      KitchenStatus.served => (dismiss ? 'Dismissed' : order.isDineIn ? 'Served' : 'Handed over', ''),
     };
     final place = order.isDineIn ? 'Table ${order.table?.tableNumber ?? '-'}' : order.label;
     final badges = [
