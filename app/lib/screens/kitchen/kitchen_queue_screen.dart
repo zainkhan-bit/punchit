@@ -244,7 +244,11 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                     if (_loading)
                       const SkeletonList(count: 2, itemHeight: 164)
                     else if (shown.isEmpty && !_loadFailed)
-                      Text(_tab == 1 ? 'No orders ready yet.' : 'No tickets in this view.')
+                      Text(switch (_tab) {
+                        1 => 'No orders ready yet.',
+                        2 => 'No completed kitchen tickets yet.',
+                        _ => 'No tickets in this view.',
+                      })
                     else
                       CardColumns(
                         columns: columns,
