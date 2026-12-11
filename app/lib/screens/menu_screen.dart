@@ -288,6 +288,9 @@ class _MenuScreenState extends State<MenuScreen> {
               ListTile(
                 title: Text(label),
                 selected: _search.isEmpty && _categoryIndex == index,
+                selectedTileColor: theme.colorScheme.secondaryContainer,
+                selectedColor: theme.colorScheme.onSecondaryContainer,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                 onTap: () {
                   _searchCtrl.clear();
                   setState(() {
