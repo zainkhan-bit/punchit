@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
+import 'package:punchit_app/widgets/order_card.dart';
 import 'package:punchit_app/widgets/ui_kit.dart';
 import 'package:punchit_app/screens/admin/categories_screen.dart';
 import 'package:punchit_app/screens/admin/daily_report_screen.dart';
@@ -77,7 +78,16 @@ void main() {
         await tapText(t, 'Send to kitchen');
         expect(find.text('Sent to kitchen'), findsWidgets);
         await tapText(t, 'View active orders');
-        await tap(t, find.textContaining('#998'));
+        final orderSearch = find.widgetWithText(TextField, 'Search orders');
+        await t.enterText(orderSearch, 'no matching order');
+        await t.pumpAndSettle();
+        expect(find.byType(OrderCard), findsNothing);
+        await t.enterText(orderSearch, '#998');
+        await t.pumpAndSettle();
+        await tap(t, find.ancestor(
+          of: find.textContaining('#998'),
+          matching: find.byType(OrderCard),
+        ));
         await tapText(t, 'Collect payment');
         final cashField = find.byKey(const ValueKey('cash-received'));
         await t.scrollUntilVisible(cashField, 100,
