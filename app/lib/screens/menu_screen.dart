@@ -485,6 +485,7 @@ class _CartPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final recalled = order.addOnTo;
     final header = Row(
       children: [
         Icon(Icons.receipt_long_outlined, color: scheme.primary),
@@ -493,9 +494,14 @@ class _CartPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Current order', style: theme.textTheme.titleSmall),
               Text(
-                order.cart.isEmpty
+                recalled == null ? 'Current order' : 'Order #${recalled.id}',
+                style: theme.textTheme.titleSmall,
+              ),
+              Text(
+                recalled != null
+                    ? recalled.label
+                    : order.cart.isEmpty
                     ? 'No items yet'
                     : '${countLabel(order.itemCount, 'item')} · ${rs(order.subtotal)}',
                 style: TextStyle(color: scheme.onSurfaceVariant),
