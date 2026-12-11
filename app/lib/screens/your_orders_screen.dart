@@ -12,7 +12,9 @@ import 'order_detail_screen.dart';
 import 'server_nav.dart';
 
 class YourOrdersScreen extends StatefulWidget {
-  const YourOrdersScreen({super.key});
+  final bool recall;
+
+  const YourOrdersScreen({super.key, this.recall = false});
 
   @override
   State<YourOrdersScreen> createState() => _YourOrdersScreenState();
@@ -60,7 +62,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
     final revision = ++_revision;
     final staff = context.read<OrderProvider>().loggedInStaff;
     try {
-      final orders = await _repository.getOrders();
+      final orders = await _repository.getOrders(activeOnly: widget.recall);
       if (!mounted || revision != _revision) return;
       setState(() {
         _orders = staff?.role == StaffRoles.server
