@@ -141,6 +141,13 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                       decoration: InputDecoration(
                         labelText: 'Search orders',
                         prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear order search',
+                                icon: const Icon(Icons.close),
+                                onPressed: () => setState(_searchController.clear),
+                              ),
                       ),
                     ),
                     const SizedBox(height: 12),
