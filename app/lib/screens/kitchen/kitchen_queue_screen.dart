@@ -285,7 +285,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
       kot: kot,
       dismiss: _isDismiss(kot),
       busy: _busyKey == _kotKey(kot),
-      showAction: _canAct,
+      showAction: status != KitchenStatus.served && _canAct,
       onAction: _busyKey == null && !_loadFailed
           ? () => _setStatus(kot, status)
           : null,
