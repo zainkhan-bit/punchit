@@ -140,6 +140,10 @@ void main() {
     await tapText(t, 'Haan, sign out');
     await t.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
+    await login(t, 'K102');
+    await tapText(t, 'History');
+    expect(find.text('#999 / Takeaway · Usman'), findsNothing);
+    expect(find.text('No completed kitchen tickets yet.'), findsOneWidget);
   });
 
   testWidgets('Manager panel ki screens khulti hain', (t) async {
