@@ -127,6 +127,11 @@ void main() {
     expect(find.text('#998 / Main Hall · T2'), findsOneWidget);
     await tapText(t, 'Handed over');
     expect(find.text('#999 / Takeaway · Usman'), findsNothing);
+    await tapText(t, 'History');
+    expect(find.text('Order history'), findsOneWidget);
+    expect(find.text('#999 / Takeaway · Usman'), findsOneWidget);
+    expect(find.text('#998 / Main Hall · T2'), findsNothing);
+    expect(find.text('Handed over'), findsNothing);
     await t.tap(find.byIcon(Icons.menu));
     await t.pumpAndSettle();
     await tapText(t, 'Sign out');
