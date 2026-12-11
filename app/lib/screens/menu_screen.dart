@@ -293,6 +293,13 @@ class _MenuScreenState extends State<MenuScreen> {
                           ),
                           const SizedBox(height: 8),
                           viewOrder,
+                          if (tabletLayout && !keyboardOpen) ...[
+                            const SizedBox(height: 8),
+                            SecondaryButton(
+                              label: 'Recall Order',
+                              onPressed: () => _recallOrder(order),
+                            ),
+                          ],
                         ],
                       ),
                     ),
