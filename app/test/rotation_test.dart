@@ -71,6 +71,21 @@ void main() {
     await tapText(t, 'Keep draft');
     expect(find.text('Current order'), findsOneWidget);
     expect(t.widget<PrimaryButton>(draftButton).label, draftLabel);
+    await tapText(t, 'Recall Order');
+    await tap(t, find.ancestor(
+      of: find.textContaining('#998'),
+      matching: find.byType(OrderCard),
+    ));
+    await tapText(t, 'Discard draft and recall');
+    expect(find.text('Order #998'), findsOneWidget);
+    expect(find.text('Already sent'), findsOneWidget);
+    await tap(t, addFries);
+    await tap(t, draftButton);
+    await tapText(t, 'Send add-on');
+    final orders = (await t.runAsync(repository.getOrders))!;
+    final recalled = orders.singleWhere((order) => order.id == 998);
+    expect(recalled.tickets.last.batch, 2);
+    expect(recalled.linesOf(2).single.item.name, 'Fries');
   });
 
   group('Frame', () {
