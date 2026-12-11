@@ -25,6 +25,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   bool _loadFailed = false;
   bool _opening = false;
   int _revision = 0;
+  final _searchController = TextEditingController();
   late final PosRepository _repository;
 
   @override
@@ -38,8 +39,12 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   @override
   void dispose() {
     _repository.changes.removeListener(_load);
+    _searchController.dispose();
     super.dispose();
   }
+
+  bool _matchesOrder(PlacedOrder order, String query) =>
+      order.id.toString().contains(query.replaceFirst(RegExp(r'^#'), ''));
 
   Future<void> _load() async {
     final revision = ++_revision;
@@ -79,7 +84,9 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
     final active = _orders.where((order) => order.isActive).toList();
     final completed = _orders.where((order) => order.isPaid).toList();
     final showingActive = _tab == 0;
-    final shown = showingActive ? active : completed;
+    final query = _searchController.text.trim().toLowerCase();
+    final shown = (showingActive ? active : completed)
+        .where((order) => _matchesOrder(order, query));
 
     return Scaffold(
       bottomNavigationBar: RoleBottomNav(
@@ -116,6 +123,16 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(AppDimensions.screenPadding),
                   children: [
+                    TextField(
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Search orders',
+                        prefixIcon: const Icon(Icons.search),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     if (_loadFailed) ...[
                       const NoteBanner(
                         text: 'Could not refresh orders. Try again to see the latest status.',
