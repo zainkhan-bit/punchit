@@ -83,6 +83,10 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   Future<void> _open(PlacedOrder order) async {
     if (_opening) return;
     _opening = true;
+    if (widget.recall) {
+      Navigator.of(context).pop(order);
+      return;
+    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => OrderDetailScreen(orderId: order.id),
     ));
