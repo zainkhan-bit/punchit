@@ -120,9 +120,13 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
         child: Column(
           children: [
             ScreenHeader(
-              title: 'Manage your orders',
-              subtitle: _loading ? null : '${active.length} active · ${completed.length} paid',
-              onBack: () => openServerTab(context, 0),
+              title: widget.recall ? 'Recall pending orders' : 'Manage your orders',
+              subtitle: _loading
+                  ? null
+                  : widget.recall
+                      ? countLabel(active.length, 'pending order')
+                      : '${active.length} active · ${completed.length} paid',
+              onBack: widget.recall ? null : () => openServerTab(context, 0),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
