@@ -108,7 +108,14 @@ Future<void> _openQueue(
 void main() {
   testWidgets('Kitchen order ko ready karta hai', (t) async {
     phoneSize(t);
-    await t.pumpWidget(buildApp());
+    final repository = MockPosRepository(latency: Duration.zero);
+    await t.runAsync(() async {
+      await repository.saveStaff(
+        const Staff(id: 0, employeeCode: 'K102', name: 'Sara', role: StaffRoles.kitchen),
+        newPin: '1234',
+      );
+    });
+    await t.pumpWidget(buildApp(repository: repository));
     await login(t, 'K101');
     expect(find.text('Kitchen queue'), findsOneWidget);
     expect(find.text('#999 / Takeaway · Usman'), findsOneWidget);
