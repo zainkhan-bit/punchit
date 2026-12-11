@@ -458,6 +458,7 @@ enum KitchenStatus { pending, preparing, ready, served }
 class KitchenTicket {
   final int batch;
   KitchenStatus status;
+  int? completedById;
   final DateTime createdAt;
   final int addedById;
   final String addedByName;
@@ -465,6 +466,7 @@ class KitchenTicket {
   KitchenTicket({
     required this.batch,
     this.status = KitchenStatus.pending,
+    this.completedById,
     required this.createdAt,
     required this.addedById,
     required this.addedByName,
