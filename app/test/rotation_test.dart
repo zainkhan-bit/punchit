@@ -37,6 +37,28 @@ double innerWidth(WidgetTester t) =>
     MediaQuery.sizeOf(t.element(find.text('Welcome back'))).width;
 
 void main() {
+  testWidgets('Tablet categories filter the menu beside the current order', (t) async {
+    setScreen(t, const Size(1180, 760));
+    final repository = MockPosRepository(latency: Duration.zero);
+    await t.pumpWidget(phone(repository));
+    await login(t, 'S101');
+    await tapText(t, 'New dine-in order');
+    await tapText(t, 'T01 · Available');
+    await tapText(t, 'Continue to menu');
+    expect(t.getTopLeft(find.text('Starters')).dx,
+        lessThan(t.getTopLeft(find.text('Search menu')).dx));
+    await tapText(t, 'Starters');
+    expect(find.text('Chicken Tikka Pizza (M)'), findsNothing);
+    final addFries = find.descendant(
+      of: find.widgetWithText(InfoCard, 'Fries'),
+      matching: find.byTooltip('Add'),
+    );
+    await tap(t, addFries);
+    expect(find.text('Subtotal'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Current order')).dx,
+        greaterThan(t.getTopLeft(find.text('Search menu')).dx));
+  });
+
   group('Frame', () {
     testWidgets('Android landscape: frame nahi, poori screen', (t) async {
       setScreen(t, landscape);
