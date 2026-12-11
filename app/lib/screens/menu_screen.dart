@@ -539,7 +539,7 @@ class _CartPanel extends StatelessWidget {
             ),
           ),
         if (!pinSubtotal && order.cart.isNotEmpty)
-          AmountRow('Subtotal',
+          AmountRow(recalled == null ? 'Subtotal' : 'Add-on subtotal',
               rs(order.subtotal), bold: true),
       ],
     );
@@ -570,7 +570,7 @@ class _CartPanel extends StatelessWidget {
               Expanded(child: list),
           if (pinSubtotal && order.cart.isNotEmpty) ...[
             const Divider(),
-            AmountRow('Subtotal',
+            AmountRow(recalled == null ? 'Subtotal' : 'Add-on subtotal',
                 rs(order.subtotal), bold: true),
           ],
         ],
