@@ -253,6 +253,7 @@ class _MenuScreenState extends State<MenuScreen> {
                             child: _CartPanel(
                               order: order,
                               open: true,
+                              pinSubtotal: categoryRail,
                               onEdit: _editLine,
                             ),
                           ),
@@ -428,6 +429,7 @@ class _MenuScreenState extends State<MenuScreen> {
 class _CartPanel extends StatelessWidget {
   final OrderProvider order;
   final bool open;
+  final bool pinSubtotal;
 
   /// Bottom panel limit; null fills the side panel's height.
   final double? maxListHeight;
@@ -440,6 +442,7 @@ class _CartPanel extends StatelessWidget {
     required this.order,
     required this.open,
     required this.onEdit,
+    this.pinSubtotal = false,
     this.maxListHeight,
     this.onToggle,
   });
@@ -485,7 +488,9 @@ class _CartPanel extends StatelessWidget {
               onDelete: () => order.removeFromCart(i),
             ),
           ),
-        if (order.cart.isNotEmpty) AmountRow('Subtotal', rs(order.subtotal), bold: true),
+        if (!pinSubtotal && order.cart.isNotEmpty)
+          AmountRow('Subtotal',
+              rs(order.subtotal), bold: true),
       ],
     );
     return InfoCard(
@@ -513,6 +518,11 @@ class _CartPanel extends StatelessWidget {
               ConstrainedBox(constraints: BoxConstraints(maxHeight: max), child: list)
             else
               Expanded(child: list),
+          if (pinSubtotal && order.cart.isNotEmpty) ...[
+            const Divider(),
+            AmountRow('Subtotal',
+                rs(order.subtotal), bold: true),
+          ],
         ],
       ),
     );
