@@ -161,7 +161,9 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                     if (_loading)
                       const SkeletonList(count: 3)
                     else if (shown.isEmpty && !_loadFailed)
-                      Text(showingActive ? 'No active orders.' : 'No completed orders.')
+                      Text(query.isNotEmpty
+                          ? 'No orders match your search.'
+                          : showingActive ? 'No active orders.' : 'No completed orders.')
                     else
                       for (final order in shown)
                         Padding(
