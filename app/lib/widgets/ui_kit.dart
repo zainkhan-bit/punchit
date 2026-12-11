@@ -702,6 +702,7 @@ const serverNavItems = [
 const kitchenNavItems = [
   NavItem(Icons.soup_kitchen_outlined, 'Queue'),
   NavItem(Icons.check, 'Ready'),
+  NavItem(Icons.history, 'History'),
 ];
 
 const managerNavItems = [
