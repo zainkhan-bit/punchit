@@ -43,8 +43,18 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
     super.dispose();
   }
 
-  bool _matchesOrder(PlacedOrder order, String query) =>
-      order.id.toString().contains(query.replaceFirst(RegExp(r'^#'), ''));
+  bool _matchesOrder(PlacedOrder order, String query) {
+    final table = order.table?.tableNumber;
+    return [
+      '#${order.id}',
+      order.label,
+      order.server.name,
+      if (table != null) ...[
+        'Table $table',
+        'T${table.toString().padLeft(2, '0')}',
+      ],
+    ].any((value) => value.toLowerCase().contains(query));
+  }
 
   Future<void> _load() async {
     final revision = ++_revision;
