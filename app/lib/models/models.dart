@@ -486,6 +486,7 @@ class KitchenTicket {
   Map<String, dynamic> toJson() => {
     'batch': batch,
     'status': status.name,
+    if (completedById != null) 'completed_by_id': completedById,
     'created_at': createdAt.toIso8601String(),
     'added_by_id': addedById,
     'added_by_name': addedByName,
