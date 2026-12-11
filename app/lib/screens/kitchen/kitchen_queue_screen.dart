@@ -191,7 +191,11 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
         child: Column(
           children: [
             ScreenHeader(
-              title: _tab == 1 ? 'Ready for pickup' : 'Kitchen queue',
+              title: switch (_tab) {
+                1 => 'Ready for pickup',
+                2 => 'Order history',
+                _ => 'Kitchen queue',
+              },
               subtitle: [
                 if (staff != null) staff.name,
                 if (_lastUpdated case final updated?) 'Updated ${timeLabel(updated)}',
