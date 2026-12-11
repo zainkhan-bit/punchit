@@ -164,18 +164,20 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   @override
   Widget build(BuildContext context) {
     final staff = context.watch<OrderProvider>().loggedInStaff;
-    final isReadyTab = _tab == 1;
     final pending = _withStatus(KitchenStatus.pending);
     final preparing = _withStatus(KitchenStatus.preparing);
-    final shown = isReadyTab
-        ? _withStatus(KitchenStatus.ready)
-        : switch (_filter) {
+    final shown = switch (_tab) {
+      1 => _withStatus(KitchenStatus.ready),
+      2 => _history.where((kot) =>
+          staff != null && kot.ticket.completedById == staff.id),
+      _ => switch (_filter) {
             _QueueFilter.all => _tickets.where((k) =>
                 k.ticket.status == KitchenStatus.pending ||
                 k.ticket.status == KitchenStatus.preparing),
             _QueueFilter.pending => pending,
             _QueueFilter.preparing => preparing,
-          };
+          },
+    };
 
     return Scaffold(
       drawer: const AppDrawer(),
@@ -189,7 +191,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
         child: Column(
           children: [
             ScreenHeader(
-              title: isReadyTab ? 'Ready for pickup' : 'Kitchen queue',
+              title: _tab == 1 ? 'Ready for pickup' : 'Kitchen queue',
               subtitle: [
                 if (staff != null) staff.name,
                 if (_lastUpdated case final updated?) 'Updated ${timeLabel(updated)}',
@@ -202,7 +204,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                 onPressed: _load,
               ),
             ),
-            if (!isReadyTab)
+            if (_tab == 0)
               PillScroller(
                 options: [
                   'All',
@@ -238,7 +240,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                     if (_loading)
                       const SkeletonList(count: 2, itemHeight: 164)
                     else if (shown.isEmpty && !_loadFailed)
-                      Text(isReadyTab ? 'No orders ready yet.' : 'No tickets in this view.')
+                      Text(_tab == 1 ? 'No orders ready yet.' : 'No tickets in this view.')
                     else
                       CardColumns(
                         columns: columns,
