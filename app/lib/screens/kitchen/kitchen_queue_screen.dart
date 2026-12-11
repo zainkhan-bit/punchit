@@ -232,7 +232,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                   children: [
                     if (_loadFailed) ...[
                       const NoteBanner(
-                        text: 'Could not refresh the queue. Showing the last available tickets.',
+                        text: 'Could not refresh. Showing the last available tickets.',
                         type: NoteType.warning,
                       ),
                       TextButton(onPressed: _load, child: const Text('Try again')),
