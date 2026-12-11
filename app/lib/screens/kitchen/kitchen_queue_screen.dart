@@ -322,6 +322,9 @@ class _TicketCard extends StatelessWidget {
       KitchenStatus.ready => ('Ready', order.isDineIn ? 'Mark served' : 'Handed over'),
       KitchenStatus.served => (dismiss ? 'Dismissed' : order.isDineIn ? 'Served' : 'Handed over', ''),
     };
+    final ticketTime = ticket.status == KitchenStatus.served
+        ? '${shortDateLabel(ticket.createdAt)} · ${timeLabel(ticket.createdAt)}'
+        : '${minutes < 0 ? 0 : minutes} min';
     final place = order.isDineIn ? 'Table ${order.table?.tableNumber ?? '-'}' : order.label;
     final badges = [
       if (ticket.isAddOn) 'ADD-ON #${ticket.batch} · $place',
@@ -342,7 +345,7 @@ class _TicketCard extends StatelessWidget {
           ],
           const SizedBox(height: 4),
           Text(
-            '${minutes < 0 ? 0 : minutes} min · $status · ${ticket.addedByName}',
+            '$ticketTime · $status · ${ticket.addedByName}',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           for (final line in order.linesOf(ticket.batch)) ...[
