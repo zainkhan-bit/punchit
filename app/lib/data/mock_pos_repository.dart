@@ -612,7 +612,9 @@ class MockPosRepository implements PosRepository {
     final ticket = o.tickets.where((t) => t.batch == batch).firstOrNull;
     _require(ticket != null, 'KOT #$batch nahi mila');
     if (ticket!.status == KitchenStatus.served && status == KitchenStatus.served) return;
-    ticket.status = status;
+    ticket
+      ..status = status
+      ..completedById = status == KitchenStatus.served ? actorId : null;
     _changed();
   }
 
