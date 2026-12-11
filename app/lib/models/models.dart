@@ -477,6 +477,7 @@ class KitchenTicket {
   factory KitchenTicket.fromJson(Map<String, dynamic> j) => KitchenTicket(
     batch: j['batch'],
     status: KitchenStatus.values.byName(j['status']),
+    completedById: j['completed_by_id'] as int?,
     createdAt: DateTime.parse(j['created_at']),
     addedById: j['added_by_id'],
     addedByName: j['added_by_name'],
