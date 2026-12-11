@@ -23,9 +23,13 @@ void main() {
 }
 
 Future<PosRepository> openRepository({
-  bool demoMode = const bool.fromEnvironment('PUNCHIT_DEMO_MODE'),
+  bool? demoMode,
 }) async {
-  if (kDebugMode && demoMode) {
+  final useDemo = demoMode ??
+      (const bool.hasEnvironment('PUNCHIT_DEMO_MODE')
+          ? const bool.fromEnvironment('PUNCHIT_DEMO_MODE')
+          : !kIsWeb && defaultTargetPlatform == TargetPlatform.linux);
+  if (kDebugMode && useDemo) {
     final prefs = await SharedPreferences.getInstance();
     return MockPosRepository(store: SharedPrefsStore(prefs));
   }

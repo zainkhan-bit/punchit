@@ -458,6 +458,7 @@ enum KitchenStatus { pending, preparing, ready, served }
 class KitchenTicket {
   final int batch;
   KitchenStatus status;
+  int? completedById;
   final DateTime createdAt;
   final int addedById;
   final String addedByName;
@@ -465,6 +466,7 @@ class KitchenTicket {
   KitchenTicket({
     required this.batch,
     this.status = KitchenStatus.pending,
+    this.completedById,
     required this.createdAt,
     required this.addedById,
     required this.addedByName,
@@ -475,6 +477,7 @@ class KitchenTicket {
   factory KitchenTicket.fromJson(Map<String, dynamic> j) => KitchenTicket(
     batch: j['batch'],
     status: KitchenStatus.values.byName(j['status']),
+    completedById: j['completed_by_id'] as int?,
     createdAt: DateTime.parse(j['created_at']),
     addedById: j['added_by_id'],
     addedByName: j['added_by_name'],
@@ -483,6 +486,7 @@ class KitchenTicket {
   Map<String, dynamic> toJson() => {
     'batch': batch,
     'status': status.name,
+    if (completedById != null) 'completed_by_id': completedById,
     'created_at': createdAt.toIso8601String(),
     'added_by_id': addedById,
     'added_by_name': addedByName,

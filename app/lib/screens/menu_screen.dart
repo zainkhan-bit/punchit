@@ -15,6 +15,7 @@ import '../widgets/ui_kit.dart';
 import 'choose_table_screen.dart';
 import 'item_options_screen.dart';
 import 'order_summary_screen.dart';
+import 'your_orders_screen.dart';
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -135,6 +136,39 @@ class _MenuScreenState extends State<MenuScreen> {
         MaterialPageRoute<void>(builder: (_) => const OrderSummaryScreen()),
       );
 
+  Future<void> _recallOrder(OrderProvider draft) async {
+    final selected = await Navigator.of(context).push<PlacedOrder>(
+      MaterialPageRoute<PlacedOrder>(
+        builder: (_) => const YourOrdersScreen(recall: true),
+      ),
+    );
+    if (!mounted || selected == null || draft.addOnTo?.id == selected.id) return;
+    if (draft.hasUnsentOrder) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Replace the current draft?'),
+          content: Text('Recalling order #${selected.id} will discard your unsent draft.'),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Keep draft'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Discard draft and recall'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || discard != true) return;
+    }
+    setState(() => _cartOpen = true);
+    draft.startAddOn(selected);
+  }
+
   Future<void> _leaveWithDraft(OrderProvider order) async {
     if (_leaving) return;
     _leaving = true;
@@ -185,8 +219,14 @@ class _MenuScreenState extends State<MenuScreen> {
         : (order.customerName.isEmpty ? 'Takeaway' : 'Takeaway · ${order.customerName}');
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final wide = isWide(constraints);
+    final tabletLayout = constraints.maxWidth >= 1000;
+    final categoryRail = tabletLayout && _categories.isNotEmpty;
+    const railWidth = 168.0;
     // Product cards per row in the space left next to the side panel.
-    final columns = columnsFor(constraints.maxWidth - (wide ? 360 : 0), minWidth: 280);
+    final columns = columnsFor(
+      constraints.maxWidth - (wide ? 360 : 0) - (categoryRail ? railWidth : 0),
+      minWidth: 280,
+    );
     final viewOrder = PrimaryButton(
       label: order.cart.isEmpty
           ? 'View order'
@@ -232,7 +272,10 @@ class _MenuScreenState extends State<MenuScreen> {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _menuBody(order, items, title, subtitle, section, theme, columns)),
+                  if (categoryRail)
+                    SizedBox(width: railWidth, child: _categoryRail(theme)),
+                  Expanded(child: _menuBody(order, items, title, subtitle, section, theme,
+                      columns, showCategoryPills: !categoryRail)),
                   SizedBox(
                     width: 360,
                     child: SafeArea(
@@ -244,11 +287,19 @@ class _MenuScreenState extends State<MenuScreen> {
                             child: _CartPanel(
                               order: order,
                               open: true,
+                              pinSubtotal: categoryRail,
                               onEdit: _editLine,
                             ),
                           ),
                           const SizedBox(height: 8),
                           viewOrder,
+                          if (tabletLayout && !keyboardOpen) ...[
+                            const SizedBox(height: 8),
+                            SecondaryButton(
+                              label: 'Recall Order',
+                              onPressed: () => _recallOrder(order),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -260,8 +311,44 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
+  Widget _categoryRail(ThemeData theme) {
+    return SafeArea(
+      right: false,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              child: Text('Categories', style: theme.textTheme.titleSmall),
+            ),
+            for (final (index, label) in [
+              'All items',
+              for (final category in _categories) category.name,
+            ].indexed)
+              ListTile(
+                title: Text(label),
+                selected: _search.isEmpty && _categoryIndex == index,
+                selectedTileColor: theme.colorScheme.secondaryContainer,
+                selectedColor: theme.colorScheme.onSecondaryContainer,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                onTap: () {
+                  _searchCtrl.clear();
+                  setState(() {
+                    _categoryIndex = index;
+                    _search = '';
+                  });
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _menuBody(OrderProvider order, List<MenuItem> items, String title, String subtitle,
-      String section, ThemeData theme, int columns) {
+      String section, ThemeData theme, int columns, {bool showCategoryPills = true}) {
     Widget card(MenuItem item) => _MenuItemCard(
           key: ValueKey(item.id),
           item: item,
@@ -315,7 +402,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         ),
                       ),
                     ),
-                    if (_search.isEmpty && _categories.isNotEmpty)
+                    if (showCategoryPills && _search.isEmpty && _categories.isNotEmpty)
                       PillScroller(
                         options: ['All items', for (final category in _categories) category.name],
                         selectedIndex: _categoryIndex,
@@ -383,6 +470,7 @@ class _MenuScreenState extends State<MenuScreen> {
 class _CartPanel extends StatelessWidget {
   final OrderProvider order;
   final bool open;
+  final bool pinSubtotal;
 
   /// Bottom panel limit; null fills the side panel's height.
   final double? maxListHeight;
@@ -395,6 +483,7 @@ class _CartPanel extends StatelessWidget {
     required this.order,
     required this.open,
     required this.onEdit,
+    this.pinSubtotal = false,
     this.maxListHeight,
     this.onToggle,
   });
@@ -403,6 +492,7 @@ class _CartPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final recalled = order.addOnTo;
     final header = Row(
       children: [
         Icon(Icons.receipt_long_outlined, color: scheme.primary),
@@ -411,9 +501,14 @@ class _CartPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Current order', style: theme.textTheme.titleSmall),
               Text(
-                order.cart.isEmpty
+                recalled == null ? 'Current order' : 'Order #${recalled.id}',
+                style: theme.textTheme.titleSmall,
+              ),
+              Text(
+                recalled != null
+                    ? recalled.label
+                    : order.cart.isEmpty
                     ? 'No items yet'
                     : '${countLabel(order.itemCount, 'item')} · ${rs(order.subtotal)}',
                 style: TextStyle(color: scheme.onSurfaceVariant),
@@ -428,6 +523,16 @@ class _CartPanel extends StatelessWidget {
       shrinkWrap: maxListHeight != null,
       padding: const EdgeInsets.only(top: 10),
       children: [
+        if (recalled != null) ...[
+          Text('Already sent', style: theme.textTheme.labelLarge),
+          for (final line in recalled.liveItems)
+            AmountRow('${line.quantity} × ${line.item.name}', rs(line.lineTotal)),
+          const Divider(),
+          Text('New items', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 8),
+          if (order.cart.isEmpty)
+            const Text('Select items from the menu to add them to this order.'),
+        ],
         for (var i = 0; i < order.cart.length; i++)
           Padding(
             key: ObjectKey(order.cart[i]),
@@ -440,7 +545,9 @@ class _CartPanel extends StatelessWidget {
               onDelete: () => order.removeFromCart(i),
             ),
           ),
-        if (order.cart.isNotEmpty) AmountRow('Subtotal', rs(order.subtotal), bold: true),
+        if (!pinSubtotal && order.cart.isNotEmpty)
+          AmountRow(recalled == null ? 'Subtotal' : 'Add-on subtotal',
+              rs(order.subtotal), bold: true),
       ],
     );
     return InfoCard(
@@ -468,6 +575,11 @@ class _CartPanel extends StatelessWidget {
               ConstrainedBox(constraints: BoxConstraints(maxHeight: max), child: list)
             else
               Expanded(child: list),
+          if (pinSubtotal && order.cart.isNotEmpty) ...[
+            const Divider(),
+            AmountRow(recalled == null ? 'Subtotal' : 'Add-on subtotal',
+                rs(order.subtotal), bold: true),
+          ],
         ],
       ),
     );

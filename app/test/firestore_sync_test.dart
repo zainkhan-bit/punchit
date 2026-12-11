@@ -4,6 +4,7 @@ import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:punchit_app/data/firestore_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
@@ -79,6 +80,11 @@ void main() {
     await settle();
     final seen = (await server.getOrders()).firstWhere((o) => o.id == id);
     expect(seen.kitchenStatus, KitchenStatus.ready);
+
+    await kitchen.updateKitchenStatus(id, 1, KitchenStatus.served, actorId: 4);
+    await settle();
+    final saved = (await server.getOrders()).firstWhere((o) => o.id == id);
+    expect(saved.tickets.single.toJson()['completed_by_id'], 4);
   });
 
   test('Do phone ek hi table par order nahi laga sakte', () async {
@@ -186,6 +192,16 @@ void main() {
       throwsA(isA<Object>()),
     );
     expect((await document.get()).exists, isFalse);
+  });
+
+  test('Linux debug startup opens the offline demo workspace', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    SharedPreferences.setMockInitialValues({});
+
+    final repository = await openRepository();
+    expect(repository.syncsAcrossDevices, isFalse);
+    expect(await repository.getCategories(), isNotEmpty);
   });
 
   for (final brightness in Brightness.values) {

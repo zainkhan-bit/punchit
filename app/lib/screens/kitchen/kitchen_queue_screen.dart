@@ -28,6 +28,7 @@ class KitchenQueueScreen extends StatefulWidget {
 
 class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   List<_Kot> _tickets = [];
+  List<_Kot> _history = [];
   int _tab = 0;
   _QueueFilter _filter = _QueueFilter.all;
   String? _banner;
@@ -70,6 +71,12 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
               for (final ticket in order.tickets)
                 if (ticket.status != KitchenStatus.served) (order: order, ticket: ticket),
         ]..sort((a, b) => a.ticket.createdAt.compareTo(b.ticket.createdAt));
+        _history = [
+          for (final order in orders)
+            for (final ticket in order.tickets)
+              if (ticket.status == KitchenStatus.served)
+                (order: order, ticket: ticket),
+        ]..sort((a, b) => b.ticket.createdAt.compareTo(a.ticket.createdAt));
         _loading = false;
         _loadFailed = false;
       });
@@ -157,18 +164,20 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
   @override
   Widget build(BuildContext context) {
     final staff = context.watch<OrderProvider>().loggedInStaff;
-    final isReadyTab = _tab == 1;
     final pending = _withStatus(KitchenStatus.pending);
     final preparing = _withStatus(KitchenStatus.preparing);
-    final shown = isReadyTab
-        ? _withStatus(KitchenStatus.ready)
-        : switch (_filter) {
+    final shown = switch (_tab) {
+      1 => _withStatus(KitchenStatus.ready),
+      2 => _history.where((kot) =>
+          staff != null && kot.ticket.completedById == staff.id),
+      _ => switch (_filter) {
             _QueueFilter.all => _tickets.where((k) =>
                 k.ticket.status == KitchenStatus.pending ||
                 k.ticket.status == KitchenStatus.preparing),
             _QueueFilter.pending => pending,
             _QueueFilter.preparing => preparing,
-          };
+          },
+    };
 
     return Scaffold(
       drawer: const AppDrawer(),
@@ -182,7 +191,11 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
         child: Column(
           children: [
             ScreenHeader(
-              title: isReadyTab ? 'Ready for pickup' : 'Kitchen queue',
+              title: switch (_tab) {
+                1 => 'Ready for pickup',
+                2 => 'Order history',
+                _ => 'Kitchen queue',
+              },
               subtitle: [
                 if (staff != null) staff.name,
                 if (_lastUpdated case final updated?) 'Updated ${timeLabel(updated)}',
@@ -195,7 +208,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                 onPressed: _load,
               ),
             ),
-            if (!isReadyTab)
+            if (_tab == 0)
               PillScroller(
                 options: [
                   'All',
@@ -219,7 +232,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                   children: [
                     if (_loadFailed) ...[
                       const NoteBanner(
-                        text: 'Could not refresh the queue. Showing the last available tickets.',
+                        text: 'Could not refresh. Showing the last available tickets.',
                         type: NoteType.warning,
                       ),
                       TextButton(onPressed: _load, child: const Text('Try again')),
@@ -231,7 +244,11 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
                     if (_loading)
                       const SkeletonList(count: 2, itemHeight: 164)
                     else if (shown.isEmpty && !_loadFailed)
-                      Text(isReadyTab ? 'No orders ready yet.' : 'No tickets in this view.')
+                      Text(switch (_tab) {
+                        1 => 'No orders ready yet.',
+                        2 => 'No completed kitchen tickets yet.',
+                        _ => 'No tickets in this view.',
+                      })
                     else
                       CardColumns(
                         columns: columns,
@@ -268,7 +285,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
       kot: kot,
       dismiss: _isDismiss(kot),
       busy: _busyKey == _kotKey(kot),
-      showAction: _canAct,
+      showAction: status != KitchenStatus.served && _canAct,
       onAction: _busyKey == null && !_loadFailed
           ? () => _setStatus(kot, status)
           : null,
@@ -302,8 +319,12 @@ class _TicketCard extends StatelessWidget {
     final (status, actionLabel) = switch (ticket.status) {
       KitchenStatus.pending => ('New', 'Start preparing'),
       KitchenStatus.preparing => ('Preparing', 'Mark ready'),
-      _ => ('Ready', order.isDineIn ? 'Mark served' : 'Handed over'),
+      KitchenStatus.ready => ('Ready', order.isDineIn ? 'Mark served' : 'Handed over'),
+      KitchenStatus.served => (dismiss ? 'Dismissed' : order.isDineIn ? 'Served' : 'Handed over', ''),
     };
+    final ticketTime = ticket.status == KitchenStatus.served
+        ? '${shortDateLabel(ticket.createdAt)} · ${timeLabel(ticket.createdAt)}'
+        : '${minutes < 0 ? 0 : minutes} min';
     final place = order.isDineIn ? 'Table ${order.table?.tableNumber ?? '-'}' : order.label;
     final badges = [
       if (ticket.isAddOn) 'ADD-ON #${ticket.batch} · $place',
@@ -324,7 +345,7 @@ class _TicketCard extends StatelessWidget {
           ],
           const SizedBox(height: 4),
           Text(
-            '${minutes < 0 ? 0 : minutes} min · $status · ${ticket.addedByName}',
+            '$ticketTime · $status · ${ticket.addedByName}',
             style: TextStyle(color: scheme.onSurfaceVariant),
           ),
           for (final line in order.linesOf(ticket.batch)) ...[

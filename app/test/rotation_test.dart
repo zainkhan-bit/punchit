@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
+import 'package:punchit_app/widgets/order_card.dart';
 import 'package:punchit_app/widgets/ui_kit.dart';
 import 'package:punchit_app/screens/admin/categories_screen.dart';
 import 'package:punchit_app/screens/admin/daily_report_screen.dart';
@@ -36,6 +37,57 @@ double innerWidth(WidgetTester t) =>
     MediaQuery.sizeOf(t.element(find.text('Welcome back'))).width;
 
 void main() {
+  testWidgets('Tablet categories filter the menu beside the current order', (t) async {
+    setScreen(t, const Size(1180, 760));
+    final repository = MockPosRepository(latency: Duration.zero);
+    await t.pumpWidget(phone(repository));
+    await login(t, 'S101');
+    await tapText(t, 'New dine-in order');
+    await tapText(t, 'T01 · Available');
+    await tapText(t, 'Continue to menu');
+    expect(t.getTopLeft(find.text('Starters')).dx,
+        lessThan(t.getTopLeft(find.text('Search menu')).dx));
+    await tapText(t, 'Starters');
+    expect(find.text('Chicken Tikka Pizza (M)'), findsNothing);
+    final addFries = find.descendant(
+      of: find.widgetWithText(InfoCard, 'Fries'),
+      matching: find.byTooltip('Add'),
+    );
+    await tap(t, addFries);
+    final draftButton = find.byWidgetPredicate(
+      (widget) => widget is PrimaryButton && widget.label.startsWith('View order ·'),
+    );
+    final draftLabel = t.widget<PrimaryButton>(draftButton).label;
+    expect(find.text('Subtotal'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Current order')).dx,
+        greaterThan(t.getTopLeft(find.text('Search menu')).dx));
+    await tapText(t, 'Recall Order');
+    expect(find.text('Recall pending orders'), findsOneWidget);
+    expect(find.text('Completed'), findsNothing);
+    await tap(t, find.ancestor(
+      of: find.textContaining('#998'),
+      matching: find.byType(OrderCard),
+    ));
+    await tapText(t, 'Keep draft');
+    expect(find.text('Current order'), findsOneWidget);
+    expect(t.widget<PrimaryButton>(draftButton).label, draftLabel);
+    await tapText(t, 'Recall Order');
+    await tap(t, find.ancestor(
+      of: find.textContaining('#998'),
+      matching: find.byType(OrderCard),
+    ));
+    await tapText(t, 'Discard draft and recall');
+    expect(find.text('Order #998'), findsOneWidget);
+    expect(find.text('Already sent'), findsOneWidget);
+    await tap(t, addFries);
+    await tap(t, draftButton);
+    await tapText(t, 'Send add-on');
+    final orders = (await t.runAsync(repository.getOrders))!;
+    final recalled = orders.singleWhere((order) => order.id == 998);
+    expect(recalled.tickets.last.batch, 2);
+    expect(recalled.linesOf(2).single.item.name, 'Fries');
+  });
+
   group('Frame', () {
     testWidgets('Android landscape: frame nahi, poori screen', (t) async {
       setScreen(t, landscape);
@@ -77,7 +129,16 @@ void main() {
         await tapText(t, 'Send to kitchen');
         expect(find.text('Sent to kitchen'), findsWidgets);
         await tapText(t, 'View active orders');
-        await tap(t, find.textContaining('#998'));
+        final orderSearch = find.widgetWithText(TextField, 'Search orders');
+        await t.enterText(orderSearch, 'no matching order');
+        await t.pumpAndSettle();
+        expect(find.byType(OrderCard), findsNothing);
+        await t.enterText(orderSearch, '#998');
+        await t.pumpAndSettle();
+        await tap(t, find.ancestor(
+          of: find.textContaining('#998'),
+          matching: find.byType(OrderCard),
+        ));
         await tapText(t, 'Collect payment');
         final cashField = find.byKey(const ValueKey('cash-received'));
         await t.scrollUntilVisible(cashField, 100,

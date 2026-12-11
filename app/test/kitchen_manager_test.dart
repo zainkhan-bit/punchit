@@ -108,7 +108,14 @@ Future<void> _openQueue(
 void main() {
   testWidgets('Kitchen order ko ready karta hai', (t) async {
     phoneSize(t);
-    await t.pumpWidget(buildApp());
+    final repository = MockPosRepository(latency: Duration.zero);
+    await t.runAsync(() async {
+      await repository.saveStaff(
+        const Staff(id: 0, employeeCode: 'K102', name: 'Sara', role: StaffRoles.kitchen),
+        newPin: '1234',
+      );
+    });
+    await t.pumpWidget(buildApp(repository: repository));
     await login(t, 'K101');
     expect(find.text('Kitchen queue'), findsOneWidget);
     expect(find.text('#999 / Takeaway · Usman'), findsOneWidget);
@@ -120,6 +127,11 @@ void main() {
     expect(find.text('#998 / Main Hall · T2'), findsOneWidget);
     await tapText(t, 'Handed over');
     expect(find.text('#999 / Takeaway · Usman'), findsNothing);
+    await tapText(t, 'History');
+    expect(find.text('Order history'), findsOneWidget);
+    expect(find.text('#999 / Takeaway · Usman'), findsOneWidget);
+    expect(find.text('#998 / Main Hall · T2'), findsNothing);
+    expect(find.text('Handed over'), findsNothing);
     await t.tap(find.byIcon(Icons.menu));
     await t.pumpAndSettle();
     await tapText(t, 'Sign out');
@@ -128,6 +140,10 @@ void main() {
     await tapText(t, 'Haan, sign out');
     await t.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
+    await login(t, 'K102');
+    await tapText(t, 'History');
+    expect(find.text('#999 / Takeaway · Usman'), findsNothing);
+    expect(find.text('No completed kitchen tickets yet.'), findsOneWidget);
   });
 
   testWidgets('Manager panel ki screens khulti hain', (t) async {

@@ -12,7 +12,9 @@ import 'order_detail_screen.dart';
 import 'server_nav.dart';
 
 class YourOrdersScreen extends StatefulWidget {
-  const YourOrdersScreen({super.key});
+  final bool recall;
+
+  const YourOrdersScreen({super.key, this.recall = false});
 
   @override
   State<YourOrdersScreen> createState() => _YourOrdersScreenState();
@@ -25,6 +27,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   bool _loadFailed = false;
   bool _opening = false;
   int _revision = 0;
+  final _searchController = TextEditingController();
   late final PosRepository _repository;
 
   @override
@@ -38,14 +41,28 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   @override
   void dispose() {
     _repository.changes.removeListener(_load);
+    _searchController.dispose();
     super.dispose();
+  }
+
+  bool _matchesOrder(PlacedOrder order, String query) {
+    final table = order.table?.tableNumber;
+    return [
+      '#${order.id}',
+      order.label,
+      order.server.name,
+      if (table != null) ...[
+        'Table $table',
+        'T${table.toString().padLeft(2, '0')}',
+      ],
+    ].any((value) => value.toLowerCase().contains(query));
   }
 
   Future<void> _load() async {
     final revision = ++_revision;
     final staff = context.read<OrderProvider>().loggedInStaff;
     try {
-      final orders = await _repository.getOrders();
+      final orders = await _repository.getOrders(activeOnly: widget.recall);
       if (!mounted || revision != _revision) return;
       setState(() {
         _orders = staff?.role == StaffRoles.server
@@ -66,6 +83,10 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
   Future<void> _open(PlacedOrder order) async {
     if (_opening) return;
     _opening = true;
+    if (widget.recall) {
+      Navigator.of(context).pop(order);
+      return;
+    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => OrderDetailScreen(orderId: order.id),
     ));
@@ -79,10 +100,12 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
     final active = _orders.where((order) => order.isActive).toList();
     final completed = _orders.where((order) => order.isPaid).toList();
     final showingActive = _tab == 0;
-    final shown = showingActive ? active : completed;
+    final query = _searchController.text.trim().toLowerCase();
+    final shown = (showingActive ? active : completed)
+        .where((order) => _matchesOrder(order, query));
 
     return Scaffold(
-      bottomNavigationBar: RoleBottomNav(
+      bottomNavigationBar: widget.recall ? null : RoleBottomNav(
         items: const [
           ...serverNavItems,
           NavItem(Icons.account_circle_outlined, 'Profile'),
@@ -97,11 +120,15 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
         child: Column(
           children: [
             ScreenHeader(
-              title: 'Manage your orders',
-              subtitle: _loading ? null : '${active.length} active · ${completed.length} paid',
-              onBack: () => openServerTab(context, 0),
+              title: widget.recall ? 'Recall pending orders' : 'Manage your orders',
+              subtitle: _loading
+                  ? null
+                  : widget.recall
+                      ? countLabel(active.length, 'pending order')
+                      : '${active.length} active · ${completed.length} paid',
+              onBack: widget.recall ? null : () => openServerTab(context, 0),
             ),
-            Padding(
+            if (!widget.recall) Padding(
               padding: const EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding),
               child: PillTabs(
                 options: const ['Active', 'Completed'],
@@ -114,8 +141,26 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                 onRefresh: _load,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.all(AppDimensions.screenPadding),
                   children: [
+                    TextField(
+                      controller: _searchController,
+                      textInputAction: TextInputAction.search,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: 'Search orders',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _searchController.text.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Clear order search',
+                                icon: const Icon(Icons.close),
+                                onPressed: () => setState(_searchController.clear),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     if (_loadFailed) ...[
                       const NoteBanner(
                         text: 'Could not refresh orders. Try again to see the latest status.',
@@ -126,7 +171,9 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                     if (_loading)
                       const SkeletonList(count: 3)
                     else if (shown.isEmpty && !_loadFailed)
-                      Text(showingActive ? 'No active orders.' : 'No completed orders.')
+                      Text(query.isNotEmpty
+                          ? 'No orders match your search.'
+                          : showingActive ? 'No active orders.' : 'No completed orders.')
                     else
                       for (final order in shown)
                         Padding(
