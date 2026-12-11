@@ -15,6 +15,7 @@ import '../widgets/ui_kit.dart';
 import 'choose_table_screen.dart';
 import 'item_options_screen.dart';
 import 'order_summary_screen.dart';
+import 'your_orders_screen.dart';
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -134,6 +135,39 @@ class _MenuScreenState extends State<MenuScreen> {
   void _openReview() => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const OrderSummaryScreen()),
       );
+
+  Future<void> _recallOrder(OrderProvider draft) async {
+    final selected = await Navigator.of(context).push<PlacedOrder>(
+      MaterialPageRoute<PlacedOrder>(
+        builder: (_) => const YourOrdersScreen(recall: true),
+      ),
+    );
+    if (!mounted || selected == null || draft.addOnTo?.id == selected.id) return;
+    if (draft.hasUnsentOrder) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Replace the current draft?'),
+          content: Text('Recalling order #${selected.id} will discard your unsent draft.'),
+          actions: [
+            TextButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Keep draft'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Discard draft and recall'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || discard != true) return;
+    }
+    setState(() => _cartOpen = true);
+    draft.startAddOn(selected);
+  }
 
   Future<void> _leaveWithDraft(OrderProvider order) async {
     if (_leaving) return;
