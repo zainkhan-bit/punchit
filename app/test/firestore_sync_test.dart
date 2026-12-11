@@ -79,6 +79,11 @@ void main() {
     await settle();
     final seen = (await server.getOrders()).firstWhere((o) => o.id == id);
     expect(seen.kitchenStatus, KitchenStatus.ready);
+
+    await kitchen.updateKitchenStatus(id, 1, KitchenStatus.served, actorId: 4);
+    await settle();
+    final saved = (await server.getOrders()).firstWhere((o) => o.id == id);
+    expect(saved.tickets.single.toJson()['completed_by_id'], 4);
   });
 
   test('Do phone ek hi table par order nahi laga sakte', () async {
