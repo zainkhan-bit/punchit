@@ -185,8 +185,14 @@ class _MenuScreenState extends State<MenuScreen> {
         : (order.customerName.isEmpty ? 'Takeaway' : 'Takeaway · ${order.customerName}');
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final wide = isWide(constraints);
+    final tabletLayout = constraints.maxWidth >= 1000;
+    final categoryRail = tabletLayout && _categories.isNotEmpty;
+    const railWidth = 168.0;
     // Product cards per row in the space left next to the side panel.
-    final columns = columnsFor(constraints.maxWidth - (wide ? 360 : 0), minWidth: 280);
+    final columns = columnsFor(
+      constraints.maxWidth - (wide ? 360 : 0) - (categoryRail ? railWidth : 0),
+      minWidth: 280,
+    );
     final viewOrder = PrimaryButton(
       label: order.cart.isEmpty
           ? 'View order'
@@ -232,7 +238,10 @@ class _MenuScreenState extends State<MenuScreen> {
             ? Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(child: _menuBody(order, items, title, subtitle, section, theme, columns)),
+                  if (categoryRail)
+                    SizedBox(width: railWidth, child: _categoryRail(theme)),
+                  Expanded(child: _menuBody(order, items, title, subtitle, section, theme,
+                      columns, showCategoryPills: !categoryRail)),
                   SizedBox(
                     width: 360,
                     child: SafeArea(
@@ -260,8 +269,41 @@ class _MenuScreenState extends State<MenuScreen> {
     );
   }
 
+  Widget _categoryRail(ThemeData theme) {
+    return SafeArea(
+      right: false,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 12),
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              child: Text('Categories', style: theme.textTheme.titleSmall),
+            ),
+            for (final (index, label) in [
+              'All items',
+              for (final category in _categories) category.name,
+            ].indexed)
+              ListTile(
+                title: Text(label),
+                selected: _search.isEmpty && _categoryIndex == index,
+                onTap: () {
+                  _searchCtrl.clear();
+                  setState(() {
+                    _categoryIndex = index;
+                    _search = '';
+                  });
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _menuBody(OrderProvider order, List<MenuItem> items, String title, String subtitle,
-      String section, ThemeData theme, int columns) {
+      String section, ThemeData theme, int columns, {bool showCategoryPills = true}) {
     Widget card(MenuItem item) => _MenuItemCard(
           key: ValueKey(item.id),
           item: item,
@@ -315,7 +357,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         ),
                       ),
                     ),
-                    if (_search.isEmpty && _categories.isNotEmpty)
+                    if (showCategoryPills && _search.isEmpty && _categories.isNotEmpty)
                       PillScroller(
                         options: ['All items', for (final category in _categories) category.name],
                         selectedIndex: _categoryIndex,
