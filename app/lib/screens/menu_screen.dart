@@ -521,6 +521,10 @@ class _CartPanel extends StatelessWidget {
           for (final line in recalled.liveItems)
             AmountRow('${line.quantity} × ${line.item.name}', rs(line.lineTotal)),
           const Divider(),
+          Text('New items', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 8),
+          if (order.cart.isEmpty)
+            const Text('Select items from the menu to add them to this order.'),
         ],
         for (var i = 0; i < order.cart.length; i++)
           Padding(
