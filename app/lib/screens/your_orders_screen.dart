@@ -131,6 +131,7 @@ class _YourOrdersScreenState extends State<YourOrdersScreen> {
                 onRefresh: _load,
                 child: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                   padding: const EdgeInsets.all(AppDimensions.screenPadding),
                   children: [
                     TextField(
