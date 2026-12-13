@@ -31,14 +31,12 @@ Future<PosRepository> openRepository({
           : !kIsWeb && defaultTargetPlatform == TargetPlatform.linux);
   if (kDebugMode && useDemo) {
     final prefs = await SharedPreferences.getInstance();
-    return MockPosRepository(store: SharedPrefsStore(prefs));
+    return MockPosRepository(store: SharedPrefsStore(prefs), sampleOrders: false);
   }
 
-  final clock = Stopwatch()..start();
   if (Firebase.apps.every((app) => app.name != '[DEFAULT]')) {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
-  debugPrint('Firebase init OK ${clock.elapsedMilliseconds}ms');
   // Keep the workspace on the device so the next launch can show it before the network answers.
   FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
   // firestore.rules allow only signed-in users; staff login stays on PIN.
@@ -49,12 +47,10 @@ Future<PosRepository> openRepository({
   if (saved == null) {
     await auth.signInAnonymously().timeout(const Duration(seconds: 10));
   }
-  debugPrint('Anonymous sign-in OK ${clock.elapsedMilliseconds}ms uid=${auth.currentUser?.uid}');
-  // Seeds demo data only when punchit/state is missing; existing data is kept.
-  final repo = FirestorePosRepository(FirebaseFirestore.instance, allowDemoData: true);
+  // Seeds the menu, tables and staff only when punchit/state is missing; existing data is kept.
+  final repo = FirestorePosRepository(FirebaseFirestore.instance, allowDemoData: true, sampleOrders: false);
   try {
     await repo.start().timeout(const Duration(seconds: 10));
-    debugPrint('Firestore start OK ${clock.elapsedMilliseconds}ms');
     return repo;
   } catch (_) {
     await repo.dispose();

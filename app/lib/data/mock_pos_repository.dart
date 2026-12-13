@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -11,11 +12,27 @@ class MockPosRepository implements PosRepository {
   final LocalStore? _store;
   final Duration _delay;
 
+  /// Demo orders for tests and walkthroughs; the app starts without them.
+  final bool _sampleOrders;
+  final DateTime Function() _now;
+
+  @override
+  final String sessionId;
+
+  /// How long an opened order stays locked without a heartbeat.
+  static const lockDuration = Duration(seconds: 90);
+
   MockPosRepository({
     LocalStore? store,
     Duration latency = const Duration(milliseconds: 250),
+    bool sampleOrders = true,
+    String? sessionId,
+    DateTime Function()? clock,
   })  : _store = store,
-        _delay = latency {
+        _delay = latency,
+        _sampleOrders = sampleOrders,
+        sessionId = sessionId ?? newSessionId(),
+        _now = clock ?? DateTime.now {
     final saved = store?.read();
     if (saved != null) {
       try {
@@ -24,6 +41,11 @@ class MockPosRepository implements PosRepository {
         store?.clear();
       }
     }
+  }
+
+  static String newSessionId() {
+    final random = Random.secure();
+    return List.generate(16, (_) => random.nextInt(16).toRadixString(16)).join();
   }
 
   int _nextId = 1000;
@@ -49,7 +71,7 @@ class MockPosRepository implements PosRepository {
   @override
   Future<void> resetDemoData() async {
     await _store?.clear();
-    final fresh = MockPosRepository();
+    final fresh = MockPosRepository(sampleOrders: _sampleOrders);
     _restore(fresh._snapshot());
     _revision.value++;
   }
@@ -93,6 +115,7 @@ class MockPosRepository implements PosRepository {
         'kitchen_status': o.kitchenStatus.name,
         'tickets': o.tickets.map((t) => t.toJson()).toList(),
         'cancelled': o.cancelled?.toJson(),
+        if (o.lock != null) 'lock': o.lock!.toJson(),
         'payment_method': o.paymentMethod?.toJson(),
         'discount': o.discount,
         'service_charge': o.serviceCharge,
@@ -137,6 +160,7 @@ class MockPosRepository implements PosRepository {
     );
     o
       ..cancelled = j['cancelled'] == null ? null : Approval.fromJson(j['cancelled'])
+      ..lock = j['lock'] == null ? null : OrderLock.fromJson(j['lock'])
       ..paymentMethod =
           j['payment_method'] == null ? null : PaymentMethod.fromJson(j['payment_method'])
       ..discount = (j['discount'] as num).toDouble()
@@ -275,13 +299,16 @@ class MockPosRepository implements PosRepository {
     const Hall(id: 2, name: 'Family Hall'),
   ];
 
-  final List<DiningTable> _tables = [
+  // Tables 2 and 6 hold the sample orders; without them every table starts free.
+  late final List<DiningTable> _tables = [
     const DiningTable(id: 1, hallId: 1, tableNumber: 1, capacity: 4),
-    const DiningTable(id: 2, hallId: 1, tableNumber: 2, capacity: 4, status: TableStatus.occupied),
+    DiningTable(id: 2, hallId: 1, tableNumber: 2, capacity: 4,
+        status: _sampleOrders ? TableStatus.occupied : TableStatus.free),
     const DiningTable(id: 3, hallId: 1, tableNumber: 3, capacity: 6),
     const DiningTable(id: 4, hallId: 1, tableNumber: 4, capacity: 2),
     const DiningTable(id: 5, hallId: 2, tableNumber: 1, capacity: 4),
-    const DiningTable(id: 6, hallId: 2, tableNumber: 2, capacity: 6, status: TableStatus.billed),
+    DiningTable(id: 6, hallId: 2, tableNumber: 2, capacity: 6,
+        status: _sampleOrders ? TableStatus.billed : TableStatus.free),
     const DiningTable(id: 7, hallId: 2, tableNumber: 3, capacity: 8),
     const DiningTable(id: 8, hallId: 2, tableNumber: 4, capacity: 4),
   ];
@@ -291,7 +318,9 @@ class MockPosRepository implements PosRepository {
     const PaymentMethod(id: 2, name: 'Card', taxPercent: 5),
   ];
 
-  late List<PlacedOrder> _orders = [
+  late List<PlacedOrder> _orders = _sampleOrders ? _sampleOrderList() : [];
+
+  List<PlacedOrder> _sampleOrderList() => [
     PlacedOrder(
       id: 999,
       type: OrderType.takeaway,
@@ -410,8 +439,7 @@ class MockPosRepository implements PosRepository {
   @override
   Future<List<DiningTable>> getTables(int hallId) async {
     await Future.delayed(_delay);
-    return _tables.where((t) => t.hallId == hallId).toList()
-      ..sort((a, b) => a.tableNumber.compareTo(b.tableNumber));
+    return _tables.where((t) => t.hallId == hallId).toList()..sort(DiningTable.compare);
   }
 
   @override
@@ -437,7 +465,8 @@ class MockPosRepository implements PosRepository {
 
     Hall? hall;
     DiningTable? table;
-    if (type == OrderType.dineIn) {
+    // A dine-in order without a table waits for one; it is assigned later.
+    if (type == OrderType.dineIn && tableId != null) {
       final i = _tables.indexWhere((t) => t.id == tableId);
       _require(i != -1, 'Table select karo');
       final t = _tables[i];
@@ -492,6 +521,95 @@ class MockPosRepository implements PosRepository {
     return o;
   }
 
+  /// Another device has this order open: its changes would overwrite what that device shows.
+  void _requireNotLockedByOther(PlacedOrder o) {
+    final lock = o.lock;
+    if (lock == null || lock.session == sessionId || !lock.isLiveAt(_now())) return;
+    _require(false, 'Order #${o.id} kisi aur device pe khula hai (${lock.staffName})');
+  }
+
+  Staff _activeStaff(int id, String message) {
+    final s = _staff.where((x) => x.id == id).firstOrNull;
+    _require(s != null && s.isActive, message);
+    return s!;
+  }
+
+  @override
+  Future<OrderLock> lockOrder(int orderId, {required int staffId}) async {
+    await Future.delayed(_delay);
+    final staff = _activeStaff(staffId, 'Staff nahi mila');
+    final o = _orders.where((x) => x.id == orderId).firstOrNull;
+    _require(o != null, 'Order nahi mila');
+    _requireNotLockedByOther(o!);
+    final lock = OrderLock(
+      session: sessionId,
+      staffId: staff.id,
+      staffName: staff.name,
+      until: _now().add(lockDuration),
+    );
+    o.lock = lock;
+    _changed();
+    return lock;
+  }
+
+  @override
+  Future<void> releaseOrder(int orderId) async {
+    // No delay: this runs while a screen closes.
+    final o = _orders.where((x) => x.id == orderId).firstOrNull;
+    if (o == null || o.lock?.session != sessionId) return;
+    o.lock = null;
+    _changed();
+  }
+
+  @override
+  Future<void> forceUnlockOrder(int orderId, {required int actorId}) async {
+    await Future.delayed(_delay);
+    final actor = _activeStaff(actorId, 'Sirf manager ya owner unlock kar sakta hai');
+    _require(actor.isAdmin, 'Sirf manager ya owner unlock kar sakta hai');
+    final o = _orders.where((x) => x.id == orderId).firstOrNull;
+    _require(o != null, 'Order nahi mila');
+    if (o!.lock == null) return;
+    o.lock = null;
+    _changed();
+  }
+
+  @override
+  Future<void> assignTable(int orderId, int tableId, {required int actorId}) async {
+    await Future.delayed(_delay);
+    final actor = _activeStaff(actorId, 'Sirf server, manager ya owner table assign kar sakta hai');
+    _require(actor.role != StaffRoles.kitchen, 'Sirf server, manager ya owner table assign kar sakta hai');
+    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai');
+    _require(o.isDineIn, 'Takeaway order ko table nahi chahiye');
+    _require(o.table == null, 'Order #$orderId ko pehle se table mil chuki hai');
+    _requireNotLockedByOther(o);
+    final i = _tables.indexWhere((t) => t.id == tableId);
+    _require(i != -1, 'Table nahi mili');
+    final t = _tables[i];
+    _require(t.status == TableStatus.free, 'Table ${t.tableNumber} free nahi hai');
+    final taken = t.withStatus(
+        o.status == OrderStatus.billed ? TableStatus.billed : TableStatus.occupied);
+    _tables[i] = taken;
+    o
+      ..table = taken
+      ..hall = _halls.where((h) => h.id == t.hallId).firstOrNull;
+    _changed();
+  }
+
+  @override
+  Future<void> reorderTables(int hallId, List<int> tableIds, {required int actorId}) async {
+    await Future.delayed(_delay);
+    final actor = _activeStaff(actorId, 'Sirf manager ya owner tables ki tarteeb badal sakta hai');
+    _require(actor.isAdmin, 'Sirf manager ya owner tables ki tarteeb badal sakta hai');
+    final inHall = _tables.where((t) => t.hallId == hallId).map((t) => t.id).toSet();
+    _require(inHall.length == tableIds.length && inHall.containsAll(tableIds),
+        'Tables ki list purani hai. Screen refresh karo.');
+    for (var n = 0; n < tableIds.length; n++) {
+      final i = _tables.indexWhere((t) => t.id == tableIds.elementAt(n));
+      _tables[i] = _tables[i].withSortOrder(n + 1);
+    }
+    _changed();
+  }
+
   @override
   Future<int> addItems(int orderId, List<CartItem> items, {required int actorId}) async {
     await Future.delayed(_delay);
@@ -499,6 +617,7 @@ class MockPosRepository implements PosRepository {
     _require(actor != null && actor.isActive && actor.role != StaffRoles.kitchen && StaffRoles.canSignIn(actor.role),
         'Sirf server, manager ya owner add-on bhej sakta hai');
     final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, add-on nahi lag sakta');
+    _requireNotLockedByOther(o);
     final lines = _freshLines(items);
     final batch = o.tickets.map((t) => t.batch).reduce((a, b) => a > b ? a : b) + 1;
     var lineId = o.items.map((l) => l.lineId).fold(0, (a, b) => a > b ? a : b);
@@ -547,6 +666,7 @@ class MockPosRepository implements PosRepository {
     final approval = _approval(approverId, reason, 'void');
     _require(approval.reason.isNotEmpty, 'Void ki wajah likho');
     final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, void nahi ho sakta');
+    _requireNotLockedByOther(o);
     final i = o.items.indexWhere((l) => l.lineId == lineId);
     _require(i != -1, 'Item nahi mila');
     final line = o.items[i];
@@ -583,7 +703,9 @@ class MockPosRepository implements PosRepository {
     final approval = _approval(approverId, reason, 'cancel');
     _require(approval.reason.isNotEmpty, 'Cancel ki wajah likho');
     final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, cancel nahi ho sakta');
+    _requireNotLockedByOther(o);
     o
+      ..lock = null
       ..status = OrderStatus.cancelled
       ..cancelled = approval
       ..closedAt = approval.at;
@@ -630,10 +752,13 @@ class MockPosRepository implements PosRepository {
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
     _require(o != null, 'Order nahi mila');
     _require(o!.isActive, 'Order #$orderId ki payment pehle ho chuki hai');
+    _require(!o.awaitsTable, 'Pehle table assign karo');
+    _requireNotLockedByOther(o);
     // Use the stored method: the caller's copy may be stale (turned off or tax changed).
     final current = _paymentMethods.where((m) => m.id == method.id).firstOrNull;
     _require(current != null && current.isActive, '${method.name} abhi band hai');
     _applyPayment(o, current!, discount, amountReceived, reference.trim());
+    o.lock = null;
 
     final i = _tables.indexWhere((t) => t.id == o.table?.id);
     if (i != -1) _tables[i] = _tables[i].withStatus(TableStatus.free);
@@ -852,6 +977,7 @@ class MockPosRepository implements PosRepository {
       tableNumber: t.tableNumber,
       capacity: t.capacity,
       status: old?.status ?? TableStatus.free,
+      sortOrder: old?.sortOrder ?? 0,
     );
     return _upsert<DiningTable>(_tables, build(t.id), (x) => x.id, build);
   }

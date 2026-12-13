@@ -17,6 +17,9 @@ abstract class PosRepository {
 
   bool get syncsAcrossDevices;
 
+  /// This app run. An order locked by another session is read-only here.
+  String get sessionId;
+
   Future<void> resetDemoData();
 
   Future<Staff?> login(String employeeCode, String pin);
@@ -31,6 +34,7 @@ abstract class PosRepository {
 
   Future<List<Staff>> getServers();
 
+  /// A dine-in order with no [tableId] waits for a table (see [assignTable]).
   Future<int> placeOrder({
     required OrderType type,
     int? tableId,
@@ -52,6 +56,22 @@ abstract class PosRepository {
   /// Cancels an unpaid order: frees its table and keeps it out of sales.
   /// [approverId] must be an active manager or owner.
   Future<void> cancelOrder(int orderId, {required int approverId, required String reason});
+
+  /// Opens [orderId] on this device for [lockDuration]; call again as a heartbeat.
+  /// Fails while another device holds a live lock.
+  Future<OrderLock> lockOrder(int orderId, {required int staffId});
+
+  /// Drops this device's lock, if it holds one.
+  Future<void> releaseOrder(int orderId);
+
+  /// Manager or owner clears a lock left by another device.
+  Future<void> forceUnlockOrder(int orderId, {required int actorId});
+
+  /// Gives a waiting dine-in order a free table.
+  Future<void> assignTable(int orderId, int tableId, {required int actorId});
+
+  /// Saves the order of a hall's tables as the manager arranged them.
+  Future<void> reorderTables(int hallId, List<int> tableIds, {required int actorId});
 
   Future<AppSettings> getSettings();
 
