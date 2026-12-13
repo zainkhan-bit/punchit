@@ -1,6 +1,7 @@
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'punchit_super_secret_fusion_saas_key_2025';
+// Set JWT_SECRET in .env. Without it each start uses a random key, so tokens end with the process.
+const JWT_SECRET = process.env.JWT_SECRET || require('crypto').randomBytes(32).toString('hex');
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
