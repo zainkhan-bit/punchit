@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -28,19 +30,131 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   String? _done;
   int _revision = 0;
   late final PosRepository _repository;
+  late final Staff? _staff;
+
+  /// This device holds the order's lock; others see it read-only meanwhile.
+  bool _lockedHere = false;
+  bool _locking = false;
+  Timer? _heartbeat;
 
   @override
   void initState() {
     super.initState();
     _repository = context.read<PosRepository>();
+    _staff = context.read<OrderProvider>().loggedInStaff;
     _repository.changes.addListener(_load);
     _load();
   }
 
   @override
   void dispose() {
+    _heartbeat?.cancel();
     _repository.changes.removeListener(_load);
+    if (_lockedHere) {
+      _repository.releaseOrder(widget.orderId).catchError((Object _) {});
+    }
     super.dispose();
+  }
+
+  /// Another device holds a live lock on this order.
+  OrderLock? _otherLock(PlacedOrder order) {
+    final lock = order.lock;
+    if (lock == null || lock.session == _repository.sessionId) return null;
+    return lock.isLiveAt(DateTime.now()) ? lock : null;
+  }
+
+  bool get _canEdit {
+    final staff = _staff;
+    return staff != null && staff.role != StaffRoles.kitchen;
+  }
+
+  Future<void> _acquireLock(PlacedOrder order) async {
+    final staff = _staff;
+    if (_locking || _lockedHere || staff == null || !_canEdit || !order.isActive) return;
+    if (_otherLock(order) != null) return;
+    _locking = true;
+    try {
+      await _repository.lockOrder(order.id, staffId: staff.id);
+      if (!mounted) return;
+      _lockedHere = true;
+      _heartbeat?.cancel();
+      _heartbeat = Timer.periodic(const Duration(seconds: 30), (_) => _renewLock());
+    } catch (_) {
+      // Another device opened it first: stay read-only; a later refresh tries again.
+    } finally {
+      _locking = false;
+    }
+  }
+
+  Future<void> _renewLock() async {
+    final staff = _staff;
+    if (!_lockedHere || staff == null) return;
+    try {
+      await _repository.lockOrder(widget.orderId, staffId: staff.id);
+    } catch (_) {
+      // Lost it (paid, cancelled, or unlocked by a manager): show the order read-only.
+      _heartbeat?.cancel();
+      if (mounted) setState(() => _lockedHere = false);
+    }
+  }
+
+  Future<void> _forceUnlock(PlacedOrder order) async {
+    final staff = _staff;
+    if (staff == null) return;
+    try {
+      await _repository.forceUnlockOrder(order.id, actorId: staff.id);
+      if (mounted) setState(() => _done = 'Order unlock ho gaya.');
+    } catch (e) {
+      if (mounted) setState(() => _done = e is PosRuleException ? e.message : 'Unlock nahi hua. Dobara koshish karo.');
+    }
+  }
+
+  Future<void> _assignTable(PlacedOrder order) async {
+    final staff = _staff;
+    if (staff == null) return;
+    final List<(Hall, DiningTable)> free = [];
+    try {
+      for (final hall in await _repository.getHalls()) {
+        for (final table in await _repository.getTables(hall.id)) {
+          if (table.status == TableStatus.free) free.add((hall, table));
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _done = 'Tables load nahi huin. Dobara koshish karo.');
+      return;
+    }
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<DiningTable>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: free.isEmpty
+            ? const Padding(
+                padding: EdgeInsets.all(AppDimensions.screenPadding),
+                child: Text('Abhi koi table free nahi. Thori der baad dobara dekho.'),
+              )
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  const ListTile(title: Text('Free table chuno')),
+                  for (final (hall, table) in free)
+                    ListTile(
+                      leading: const Icon(Icons.table_restaurant_outlined),
+                      title: Text('${hall.name} · T${table.tableNumber}'),
+                      subtitle: Text('${table.capacity} seats'),
+                      onTap: () => Navigator.pop(context, table),
+                    ),
+                ],
+              ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    try {
+      await _repository.assignTable(order.id, picked.id, actorId: staff.id);
+      if (mounted) setState(() => _done = 'Table T${picked.tableNumber} assign ho gayi.');
+    } catch (e) {
+      if (mounted) setState(() => _done = e is PosRuleException ? e.message : 'Table assign nahi hui. Dobara koshish karo.');
+    }
   }
 
   Future<void> _load() async {
@@ -48,11 +162,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     try {
       final orders = await _repository.getOrders();
       if (!mounted || revision != _revision) return;
+      final order = orders.where((o) => o.id == widget.orderId).firstOrNull;
       setState(() {
-        _order = orders.where((o) => o.id == widget.orderId).firstOrNull;
+        _order = order;
         _loading = false;
         _loadFailed = false;
+        // Paid, cancelled or unlocked by a manager: this device no longer holds the order.
+        if (_lockedHere &&
+            (order == null || !order.isActive || order.lock?.session != _repository.sessionId)) {
+          _lockedHere = false;
+          _heartbeat?.cancel();
+        }
       });
+      if (order != null) unawaited(_acquireLock(order));
     } catch (_) {
       if (!mounted || revision != _revision) return;
       setState(() {
@@ -106,10 +228,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final order = _order;
-    final canAdd = context.watch<OrderProvider>().loggedInStaff?.role != StaffRoles.kitchen;
+    final otherLock = order == null ? null : _otherLock(order);
+    final canAdd = context.watch<OrderProvider>().loggedInStaff?.role != StaffRoles.kitchen &&
+        otherLock == null;
     final canVoid = canAdd && order != null && order.isActive;
+    final isAdmin = _staff?.isAdmin ?? false;
     return Scaffold(
-      bottomNavigationBar: order == null || !order.isActive
+      bottomNavigationBar: order == null || !order.isActive || otherLock != null
           ? null
           : SafeArea(
               top: false,
@@ -124,7 +249,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   ],
                   Expanded(
                     flex: 2,
-                    child: PrimaryButton(label: 'Collect payment', onPressed: () => _collect(order)),
+                    child: order.awaitsTable
+                        ? PrimaryButton(
+                            label: 'Assign table',
+                            onPressed: canAdd ? () => _assignTable(order) : null,
+                          )
+                        : PrimaryButton(label: 'Collect payment', onPressed: () => _collect(order)),
                   ),
                 ],
               ),
@@ -155,6 +285,30 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                     else ...[
                       if (_done case final message?) ...[
                         NoteBanner(text: message, type: NoteType.success),
+                        const SizedBox(height: 8),
+                      ],
+                      if (otherLock != null) ...[
+                        NoteBanner(
+                          text: 'Order #${order.id} abhi ${otherLock.staffName} ke paas khula hai. '
+                              'Yahan sirf dekh sakte ho.',
+                          type: NoteType.warning,
+                        ),
+                        if (isAdmin)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: () => _forceUnlock(order),
+                              icon: const Icon(Icons.lock_open_outlined),
+                              label: const Text('Force unlock'),
+                            ),
+                          ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (order.awaitsTable && order.isActive) ...[
+                        const NoteBanner(
+                          text: 'Table abhi assign nahi hui. Payment se pehle table assign karo.',
+                          type: NoteType.info,
+                        ),
                         const SizedBox(height: 8),
                       ],
                       NoteBanner(text: order.statusLabel),
