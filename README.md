@@ -1,60 +1,149 @@
-# PunchIt: Restaurant Order Punching App
+# PunchIt — Restaurant Order Punching App
 
-MAD (Mobile Application Development) group project.
-Employee ID + PIN se login, Dine-in / Takeaway, table select, menu se items punch, toppings + comment, kitchen queue, payment (Cash / Card) aur receipt.
-**Manager / Owner Panel** se restaurant khud apna menu, prices, toppings, tax (Cash / Card alag), stations, tables aur staff set karta hai, aur daily report dekhta hai. Kuch bhi code mein hard-coded nahi.
+PunchIt is a Flutter app that takes a restaurant order from the table to the kitchen to the bill, live on every staff phone.
 
-- **🎨 Figma Prototype:** [PunchIt — Restaurant POS Prototype](https://www.figma.com/design/9FR4QHRafelroeX5xowQky/PunchIt-%E2%80%94-Restaurant-POS-Prototype?node-id=4-9&t=f21O1SKP7F0Lviyu-1)
-- **Frontend:** Flutter (Dart), Android Studio
-- **Backend:** Node.js + Express (Phase 2)
-- **Database:** MySQL (`database/schema.sql`)
+Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees each order as a ticket the moment it is sent. Managers control the menu, tables, tax, staff and reports from inside the app — nothing is hard-coded.
+
+Mobile Application Development, Project 2 — Riphah International University, Islamabad.
+Team: **M. Zain Khan** and **Sameer Abdullah**.
+
+- **Download:** [latest APK on GitHub Releases](https://github.com/zainkhan-bit/punchit/releases/latest)
+- **Figma prototype:** [PunchIt — Restaurant POS Prototype](https://www.figma.com/design/9FR4QHRafelroeX5xowQky/PunchIt-%E2%80%94-Restaurant-POS-Prototype?node-id=4-9&t=f21O1SKP7F0Lviyu-1)
 
 ---
 
-## Project structure
+## Problem and users
 
-```
-punchit/
-├── README.md               <- yeh guide
-├── app/                    <- Flutter project (Android Studio mein yahi folder kholna hai)
-│   ├── lib/
-│   │   ├── main.dart       <- Providers + theme
-│   │   ├── core/           <- theme (Figma colors), bill calculator
-│   │   ├── models/         <- saare models
-│   │   ├── data/           <- repository interface + mock data
-│   │   ├── providers/      <- current order ki state
-│   │   ├── widgets/        <- Figma ke common widgets (ui_kit), order card
-│   │   └── screens/        <- server, kitchen/ aur admin/ screens
-│   └── test/               <- widget tests
-├── firestore.rules         <- Firestore security rules (console mein paste karni hain)
-├── database/
-│   └── schema.sql          <- poora MySQL schema + sample data
-└── backend/
-    └── README.md           <- Phase 2 (API endpoints)
-```
+On a busy floor, orders written on paper or shouted to the kitchen get lost, add-ons confuse the cooks, and nobody can tell later who approved a void or a cancelled bill. PunchIt fixes that for four roles:
 
-## App chalana
+| Role | What they do in PunchIt |
+| --- | --- |
+| Server | Punch dine-in or takeaway orders, add items later, take payment |
+| Kitchen | Work through tickets: New → Preparing → Ready → Served |
+| Manager | Approve voids and cancels, manage menu, tables and staff, read reports |
+| Owner | Everything a manager does, plus tax, payment methods and settings |
+
+## Main features
+
+**Server**
+- Login with employee ID and 4-digit PIN; each role sees only its own screens
+- Dine-in (pick a free table) or takeaway (customer name)
+- **All tables full?** Send the order anyway as *Table waiting* and assign a table when one frees up
+- Menu by category or search; required crust, optional toppings, kitchen note
+- Live *Current order* panel shows every item with its options while you punch
+- Review with Cash and Card totals (separate tax per method)
+- Add items to an open order — they reach the kitchen as a separate **ADD-ON** ticket
+- Search orders by number, table, customer or server
+- Collect cash (with change) or card (with reference); receipt; table freed
+
+**Kitchen**
+- Each send is its own ticket (KOT): New → Preparing → Ready → Served / Handed over
+- ADD-ON, VOID and CANCELLED badges; *Table: waiting* for orders without a table
+- History of the tickets the signed-in cook completed
+
+**Manager / Owner**
+- Void an item (whole or part quantity) or cancel an order with a manager/owner ID, PIN and reason
+- **Order lock:** an order open on one phone is read-only on the others; a manager can force unlock
+- Products, categories, topping groups, kitchen stations
+- Halls and tables, with **drag-to-arrange** table order
+- Staff with roles and PINs; tax and payment methods; restaurant settings
+- **Daily report** and **monthly report** (sales, average bill, tax, sales by day, top items, sales by server, voids, cancellations)
+
+**Everywhere**
+- Live sync across devices (Cloud Firestore) with offline cache
+- Portrait and landscape, phone and tablet layouts
+
+## Screenshots
+
+| | |
+| --- | --- |
+| ![Login](docs/screenshots/01-login.png) | ![Server home](docs/screenshots/02-order-type.png) |
+| Login | Server home |
+| ![Tables](docs/screenshots/03-tables.png) | ![Menu](docs/screenshots/04-menu.png) |
+| Choose table (with *Table baad mein*) | Menu with live current order |
+| ![Item options](docs/screenshots/05-item-options.png) | ![Review](docs/screenshots/06-review.png) |
+| Crust, toppings, notes | Review with Cash / Card totals |
+| ![Kitchen](docs/screenshots/07-kitchen.png) | ![Order detail](docs/screenshots/08-order-detail.png) |
+| Kitchen queue | Order detail: KOTs, void, add items |
+| ![Approval](docs/screenshots/09-approval.png) | ![Payment](docs/screenshots/10-payment.png) |
+| Manager approval for a void | Collect payment |
+| ![Receipt](docs/screenshots/11-receipt.png) | ![Admin](docs/screenshots/12-admin.png) |
+| Receipt | Manager home |
+| ![Daily report](docs/screenshots/13-daily-report.png) | ![Monthly report](docs/screenshots/14-monthly-report.png) |
+| Daily report | Monthly report |
+
+![Landscape](docs/screenshots/15-landscape.png)
+
+*Landscape: menu with the current order beside it.*
+
+Screenshots are generated from the app itself: `cd app && flutter test --update-goldens test/screenshots_test.dart`.
+
+## Technologies
+
+| Part | Technology |
+| --- | --- |
+| App | Flutter, Dart |
+| State | Provider |
+| Storage and sync | Cloud Firestore (transactions, live listeners, offline cache) |
+| Sign-in | Firebase Authentication (anonymous device session) + staff PIN in the app |
+| Offline demo | `shared_preferences` |
+| Tests | `flutter_test`, `fake_cloud_firestore` |
+| Phase 2 (not connected) | Node.js + Express REST API, MySQL (`backend/`, `database/`) |
+
+## Install the app (Android)
+
+1. Open [Releases](https://github.com/zainkhan-bit/punchit/releases/latest) and download `app-arm64-v8a-release.apk` (most phones). Older 32-bit phones: `app-armeabi-v7a-release.apk`.
+2. Open the file and allow *Install unknown apps* when asked.
+3. If Play Protect warns, tap **Install anyway** (the app is not from the Play Store).
+4. Sign in with a demo account below.
+
+## Demo accounts
+
+Demo seed accounts for testing and the viva — change the PINs before any real use.
+
+| ID | Role | PIN |
+| --- | --- | --- |
+| `S101`, `S102`, `S103` | Server | `1234` |
+| `K101` | Kitchen | `1234` |
+| `M201` | Manager | `1234` |
+| `O301` | Owner | `1234` |
+
+A new workspace starts with the menu, tables and staff but **no orders**. Owner → Settings → **Reset demo data** clears all orders on every phone.
+
+## Run from source
+
+Requirements: Flutter SDK (stable), Android Studio or VS Code, an Android phone or emulator.
 
 ```bash
-cd app
+git clone https://github.com/zainkhan-bit/punchit.git
+cd punchit/app          # open this folder in Android Studio
 flutter pub get
-flutter analyze
-flutter test
 flutter run
 ```
 
-### Phone ke liye APK
+Offline demo without Firebase (debug only): `flutter run --dart-define=PUNCHIT_DEMO_MODE=true`.
+
+Build the APKs:
 
 ```bash
 cd app
 flutter build apk --release --split-per-abi
+# build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 ```
 
-Har processor ke liye alag, chhoti APK banti hai. Aaj kal ke phones ke liye `build/app/outputs/flutter-apk/app-arm64-v8a-release.apk` install karein.
+### Firebase setup (once, for your own project)
 
-### Logo, app icon aur launch screen
+The repository already points at the team's Firebase project. To use your own:
 
-Logo files `app/assets/branding/` mein hain. Icon ya logo badlein to yeh dobara chalayein (settings `pubspec.yaml` mein hain):
+1. [Firebase console](https://console.firebase.google.com): create a project, then Build → Firestore Database → Create database.
+2. Build → Authentication → Sign-in method → **Anonymous** → Enable.
+3. Firestore → Rules: paste `firestore.rules` from this repository and **Publish**.
+4. In `app/`: `dart pub global activate flutterfire_cli` then `flutterfire configure`.
+5. `flutter run`. The first launch creates the workspace (menu, tables, staff).
+
+### Icons and splash
+
+Logo files are in `app/assets/branding/`. After changing them:
 
 ```bash
 cd app
@@ -62,146 +151,81 @@ dart run flutter_launcher_icons
 dart run flutter_native_splash:create
 ```
 
-### Speed
+## Tests
 
-- Startup: Firebase pehle wala anonymous session wapas use karti hai, aur workspace pehle phone ke cache se khulta hai; server ka data baad mein aa jata hai.
-- `flutter test test/perf_benchmark_test.dart` workspace JSON (50, 300, 1000 orders) aur menu rebuild ke numbers print karta hai.
+```bash
+cd app
+flutter analyze
+flutter test
+```
 
-### Data aur sync (Firebase Firestore)
+About 300 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository: validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, and every screen in portrait and landscape without overflow.
 
-- **Firebase laga ho to:** saare phones ek hi Firestore database use karte hain. Server ke phone se order lagao, kitchen ke phone par foran aa jata hai. Login screen par **"Live sync · Firebase"** likha aata hai.
-- **Firebase na ho ya internet na mile to:** app phone ka apna data (`shared_preferences`) use karti hai aur **"Demo mode · Offline"** dikhati hai. Is mode mein har phone ka data alag hai.
-- Har change Firestore **transaction** mein hota hai: taaza data parho, rule check karo, phir likho. Is liye do phone ek saath ek hi table par order nahi laga sakte, aur order number nahi takrate.
-- Poora data ek document (`punchit/state`) mein hai. Ek document ki limit 1 MB hai, yani taqreeban 1000 orders. Demo ke baad Settings mein "Reset demo data" dabao, ye sab phones par lagta hai.
+## Project structure
 
-**Firebase setup (ek dafa):**
+```
+punchit/
+├── app/                         Flutter project (open this in Android Studio)
+│   ├── lib/
+│   │   ├── main.dart            startup: Firebase, anonymous sign-in, repository
+│   │   ├── core/                theme, bill calculator, layout helpers, monthly report
+│   │   ├── models/              data classes with JSON mapping
+│   │   ├── data/                PosRepository interface; local, Firestore and HTTP repositories
+│   │   ├── providers/           current order and logged-in staff (Provider)
+│   │   ├── screens/             server screens, kitchen/, admin/
+│   │   └── widgets/             reusable UI: cards, cart line, approval dialog, admin guard
+│   ├── test/                    unit and widget tests, screenshot generator
+│   └── assets/                  Inter font, logo
+├── docs/screenshots/            screenshots used here and in the report
+├── firestore.rules              Firestore security rules
+├── backend/                     Node.js REST API (Phase 2, not connected)
+└── database/schema.sql          MySQL schema (Phase 2)
+```
 
-1. [console.firebase.google.com](https://console.firebase.google.com) par project banao, phir Build -> Firestore Database -> Create database (location `asia-south1`).
-2. Build -> **Authentication** -> Get started -> **Sign-in method** -> **Anonymous** ON karo. App start hote hi khud anonymous sign-in karti hai; ye band ho to app Firestore se connect nahi hogi.
-3. Firestore -> **Rules** tab mein repo ki `firestore.rules` file ka text paste kar ke Publish karo.
-4. `app` folder mein:
-   ```bash
-   dart pub global activate flutterfire_cli
-   flutterfire configure
-   ```
-   Ye `lib/firebase_options.dart` ko asli settings se badal deti hai. Phir `flutter run`.
-5. Pehli dafa app chalne pe demo data khud ban jata hai.
+Screens never touch storage directly: they call `PosRepository`. `MockPosRepository` holds every business rule; `FirestorePosRepository` runs the same rules inside a Firestore transaction, so two phones cannot take the same table or pay the same order twice.
 
-> Rules sirf signed-in users ko data dete hain (`request.auth != null`). App har phone par Firebase **anonymous** sign-in karti hai, staff ka login PIN se hi hota hai. Yani bahar se bina app ke koi data nahi parh sakta, lekin jis ke paas app ho wo poora `punchit/state` parh/likh sakta hai, aur staff PIN bhi isi document mein hain. Asli restaurant ke liye har staff ka apna Firebase account aur PIN hash lagana zaroori hai.
+## Rules the app enforces (viva points)
 
-**Security limitations (demo)**
+- An occupied table cannot take a new order; a waiting order needs a table before payment
+- Cash received must cover the total; an order cannot be paid twice; a turned-off payment method is refused
+- Items turned off or with removed options cannot be sent; prices come from the current menu
+- Add-ons only on open orders, as a new KOT with only the new items
+- Voids and cancels need an active manager/owner, a reason, and an unpaid order; the last item cannot be voided
+- Voided items and cancelled orders stay out of bills and sales and appear in the reports
+- Only kitchen staff and admins change kitchen status; only managers/owners arrange tables or force unlock
+- An order open on another device is read-only; the lock expires after 90 s without a heartbeat
+- Categories with products, halls with tables and occupied tables cannot be deleted
+- At least one active manager/owner and one active payment method always remain
+- Tax is stored on each paid bill, so later rate changes do not alter old bills
 
-- Saara data ek hi document (`punchit/state`) mein hai, is liye Firestore rules ye farq nahi kar sakte ke kaunsa staff kya badle. Role checks (kitchen status, admin screens) sirf app ke andar hain.
-- Har phone **anonymous** sign-in karta hai; Firebase ko pata nahi ke phone pe kaunsa staff login hai.
-- Staff PINs plain text mein isi document mein save hain.
-- Production plan: har staff ka apna Firebase Auth account (role custom claim ke saath), PIN hash, har order ka alag document, aur role-based Firestore rules.
+## Security limitations (demo)
 
----
+- All data is one Firestore document (`punchit/state`), so Firestore rules cannot tell which staff member may change what; role checks run in the app and its rules engine.
+- Each device signs in **anonymously**; staff identity is the in-app PIN, and PINs are stored in plain text in that document.
+- The Firebase API key in `firebase_options.dart` and `google-services.json` identifies the project and is not a secret; access is controlled by `firestore.rules`.
+- Production plan: one Firebase Auth account per staff member with role claims, hashed PINs, one document per order, and role-based rules.
 
-## Screens (Figma ke mutabiq)
+## Team and contributions
 
-**Server**
+| | M. Zain Khan | Sameer Abdullah |
+| --- | --- | --- |
+| Main work | First Flutter app; Firebase integration; server flow fixes and tests; role-based access; KOT add-ons, voids and cancels; rotation, logo and speed; waiting orders, order lock, table order, monthly report; README and screenshots | Node.js backend and MySQL schema; Emerald Fusion V3 UI redesign; inventory and super-admin screens; tablet layout with Recall Order; order search; kitchen history |
 
-| File | Kaam |
-|---|---|
-| `screens/login_screen.dart` | Employee ID + 4-digit PIN. Role ke hisaab se Server / Kitchen / Manager screen |
-| `screens/order_type_screen.dart` | Server Home: active orders, free tables, Dine-in / Takeaway, "On your floor" |
-| `screens/choose_table_screen.dart` | Hall -> Table (free / occupied / bill) -> Server |
-| `screens/menu_screen.dart` | Take an order: category pills, search, items, quick add (+) |
-| `screens/item_options_screen.dart` | Make it their way: Crust (required), Extra Toppings (max 5), quick notes, comment, qty |
-| `screens/order_summary_screen.dart` | Review order: edit, qty +/-, swipe to delete, Cash vs Card estimate, takeaway customer, Send to kitchen |
-| `screens/order_sent_screen.dart` | "The kitchen has it." + what happens next |
-| `screens/your_orders_screen.dart` | Active (payment baqi) aur History (paid) orders |
-| `screens/order_detail_screen.dart` | Order ke KOTs aur items: Add items (add-on), Void, Cancel order, Collect payment |
-| `screens/collect_payment_screen.dart` | Payment method, cash received + change, ya card reference |
-| `screens/payment_complete_screen.dart` | Receipt (restaurant naam, tax, footer). Table free ho jati hai |
-| `screens/server_nav.dart` | Server bottom bar: Home, Orders, Tables, Sign out |
+`git shortlog -sne` shows each member's commits (`.mailmap` joins each person's names and e-mails).
 
-**Kitchen**
+## Acknowledgements
 
-| File | Kaam |
-|---|---|
-| `screens/kitchen/kitchen_queue_screen.dart` | Har KOT alag ticket: Start preparing -> Mark ready -> Served. ADD-ON, VOID aur CANCELLED (Dismiss) badges |
+| Resource | Used for | Licence |
+| --- | --- | --- |
+| [Flutter](https://flutter.dev) and Dart | Framework and language | BSD-3-Clause |
+| [provider](https://pub.dev/packages/provider) | State management | MIT |
+| [shared_preferences](https://pub.dev/packages/shared_preferences) | Local storage in demo mode | BSD-3-Clause |
+| [firebase_core](https://pub.dev/packages/firebase_core), [firebase_auth](https://pub.dev/packages/firebase_auth), [cloud_firestore](https://pub.dev/packages/cloud_firestore) | Sign-in, storage, live sync | BSD-3-Clause |
+| [fake_cloud_firestore](https://pub.dev/packages/fake_cloud_firestore) | Firestore in tests | Apache-2.0 |
+| [flutter_launcher_icons](https://pub.dev/packages/flutter_launcher_icons), [flutter_native_splash](https://pub.dev/packages/flutter_native_splash) | Icon and splash generation | MIT |
+| [flutter_lints](https://pub.dev/packages/flutter_lints) | Lint rules | BSD-3-Clause |
+| [Inter](https://rsms.me/inter/) typeface | App font | SIL Open Font License 1.1 (`app/assets/fonts/OFL.txt`) |
+| Material Icons | Icons | Apache-2.0 |
+| Firebase (Google) | Authentication and Cloud Firestore | — |
 
-**Manager / Owner**
-
-| File | Kaam |
-|---|---|
-| `screens/admin/admin_home_screen.dart` | Restaurant overview: aaj ki sales, orders in progress, staff on shift, Take order |
-| `screens/admin/products_screen.dart` | Manage menu: All / Unavailable, search, category filter, **available ON/OFF switch** |
-| `screens/admin/product_form_screen.dart` | Naam, price, category, station override, toppings groups |
-| `screens/admin/staff_screen.dart` | Staff & access: team members, role permissions, add / edit, PIN reset, active / inactive |
-| `screens/admin/daily_report_screen.dart` | Total sales, sales through the day (chart), payment breakdown, tables occupied |
-| `screens/admin/order_history_screen.dart` | Completed (paid) orders |
-| `screens/admin/restaurant_settings_screen.dart` | Settings hub: halls & tables, stations, tax, categories, toppings |
-| `screens/admin/categories_screen.dart` | Category add/edit/delete, station (printer) link, menu order |
-| `screens/admin/modifier_groups_screen.dart` | Topping groups, ek/multiple select, required, options + extra price, drag to reorder |
-| `screens/admin/tax_settings_screen.dart` | Payment methods ka tax %, service charge, restaurant naam, bill footer |
-| `screens/admin/stations_screen.dart` | Kitchen stations, Item vs Cut Table, printer IP/port |
-| `screens/admin/floor_screen.dart` | Halls aur tables (number, seats) |
-| `screens/admin/manager_nav.dart` | Manager bottom bar: Home, Menu, Reports, Settings |
-
-**Baqi files**
-
-| File | Kaam |
-|---|---|
-| `core/app_theme.dart` | Figma colors, theme, `rs()` aur date/time format |
-| `core/bill_calculator.dart` | Tax / service charge ka formula (ek hi jagah) |
-| `widgets/ui_kit.dart` | Figma widgets: header, buttons, cards, pills, banners, bottom nav |
-| `widgets/order_card.dart` | Order card (server, kitchen, history) |
-| `widgets/cart_line.dart` | Cart ki line (Review aur menu ka "Current order" panel) |
-| `widgets/approval_dialog.dart` | Void/cancel ke liye manager ya owner ka ID + PIN aur wajah |
-| `widgets/admin_widgets.dart` | Panel ke common dialogs, validators |
-| `data/pos_repository.dart` | Interface: screens sirf isse data lete hain |
-| `data/mock_pos_repository.dart` | Dummy data (wohi jo `schema.sql` mein hai) + demo orders, saare rules yahin hain |
-| `data/firestore_pos_repository.dart` | Firestore sync: har change transaction mein, listener se baqi phones update |
-| `data/local_store.dart` | Phone mein data save (`shared_preferences`) |
-| `firebase_options.dart` | `flutterfire configure` se banti hai (abhi placeholder) |
-| `providers/order_provider.dart` | Current order ki state (cart, table, server) |
-| `models/models.dart` | Saare models (`PlacedOrder` bhi) + `fromJson` |
-
----
-
-## Demo login (PIN sab ka `1234`)
-
-| ID | Kaun | Kahan jata hai |
-|---|---|---|
-| `S101`, `S102`, `S103` | Servers | Server Home |
-| `K101` | Kitchen | Kitchen queue |
-| `M201` | Manager (Zain) | Restaurant overview |
-| `O301` | Owner | Restaurant overview |
-
-## Demo flows
-
-**Server:** Login -> Dine-in -> table + server -> items (toppings + comment) -> Review order (Cash / Card total) -> Send to kitchen -> Your orders -> Collect payment -> receipt. Table occupied ho kar payment ke baad free ho jati hai.
-
-**Kitchen:** `K101` -> order pe "Mark ready" -> Ready tab -> "Mark served". Server ki orders list mein status update ho jata hai.
-
-**Owner (demo mein yeh zaroor dikhana):**
-1. `O301` se login -> **Menu** -> "Fries" ka switch OFF -> logout
-2. `S101` se login -> menu mein Fries "Not available" dikhega
-3. Owner -> **Settings** -> Tax & payments -> Card tax badlo -> Review order aur Collect payment mein naya total
-4. Owner -> **Menu** -> Add a product (price + toppings group) -> server ke menu mein foran aa jata hai
-5. Payment ke baad Owner -> **Reports** mein sales aur payment breakdown
-
-## Rules jo app khud enforce karti hai (viva points)
-
-- Category mein products hain to delete nahi hogi
-- Hall mein tables hain to delete nahi hoga; occupied table delete nahi hogi
-- Occupied table pe naya order nahi lagta
-- Staff delete nahi hota, sirf **inactive** (purane orders mein naam chahiye). Inactive login nahi kar sakta
-- Kam az kam 1 active Manager/Owner aur 1 active payment method hamesha rehna chahiye
-- Station delete ho to us ki categories "sirf Cut Table" pe chali jati hain (DB mein `ON DELETE SET NULL`)
-- Cash payment total se kam ho to record nahi hoti; ek order ki payment do baar nahi hoti
-- Add-on sirf active order pe: naya KOT (#2, #3...) sirf naye items ka; paid ya cancelled order pe nahi
-- Void aur cancel sirf active manager/owner ki approval se, wajah zaroori; paid order pe nahi. Aakhri item void nahi hota (poora order cancel karo)
-- Voided items aur cancelled orders bill aur sales se bahar, daily report mein alag dikhte hain
-- Tax rate bill pe **snapshot** hota hai (`orders.tax_percent`), baad mein rate badle to purane bills same rahein
-
----
-
-## Responsive Desktop & Mobile Support
-
-- **Android / iOS:** app hamesha poori screen use karti hai, portrait aur landscape dono mein. Landscape mein login aur payment do columns mein, menu mein zyada columns aur cart side panel, kitchen tickets 2–3 columns mein.
-- **Web / desktop:** window 500–900 px ho to app 480 px phone frame mein, 900 px se zyada ho to 1400 px card mein dikhti hai. Andar ki screens frame ka size dekhti hain, window ka nahi.
-- Layout faisle `core/layout.dart` (`isWide`, `isLandscape`, `columnsFor`) se hote hain, jo screen ko milne wali jagah (LayoutBuilder) dekhte hain.
+The PunchIt logo was made for this project. Menu items, tables and staff names in the demo data are invented.
