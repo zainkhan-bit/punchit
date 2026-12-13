@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_theme.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
+import '../../providers/order_provider.dart';
 import '../../widgets/admin_widgets.dart';
 import '../../widgets/ui_kit.dart';
 import '../../widgets/admin_guard.dart';
@@ -139,6 +140,20 @@ class _FloorScreenState extends State<FloorScreen> {
     }
   }
 
+  Future<void> _arrange(Hall hall) async {
+    final order = await showModalBottomSheet<List<int>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _ArrangeTablesSheet(hall: hall, tables: _tables[hall.id] ?? const []),
+    );
+    if (order == null || !mounted) return;
+    final actor = context.read<OrderProvider>().loggedInStaff;
+    if (actor == null) return;
+    final repo = context.read<PosRepository>();
+    await _run(() => repo.reorderTables(hall.id, order, actorId: actor.id), 'Tables ki tarteeb save ho gayi');
+  }
+
   Color _statusColor(TableStatus s) => switch (s) {
         TableStatus.free => AppColors.free,
         TableStatus.occupied => AppColors.occupied,
@@ -184,6 +199,12 @@ class _FloorScreenState extends State<FloorScreen> {
                                       style: t.titleMedium,
                                     ),
                                   ),
+                                  if ((_tables[h.id]?.length ?? 0) > 1)
+                                    IconButton(
+                                      tooltip: 'Arrange tables',
+                                      icon: const Icon(Icons.swap_vert),
+                                      onPressed: () => _arrange(h),
+                                    ),
                                   EditDeleteMenu(
                                     onEdit: () => _hallForm(h),
                                     onDelete: () => _deleteHall(h),
@@ -221,6 +242,71 @@ class _FloorScreenState extends State<FloorScreen> {
                       ),
                   ],
                 ),
+    );
+  }
+}
+
+/// Drag tables into the order servers see in the table picker.
+class _ArrangeTablesSheet extends StatefulWidget {
+  final Hall hall;
+  final List<DiningTable> tables;
+
+  const _ArrangeTablesSheet({required this.hall, required this.tables});
+
+  @override
+  State<_ArrangeTablesSheet> createState() => _ArrangeTablesSheetState();
+}
+
+class _ArrangeTablesSheetState extends State<_ArrangeTablesSheet> {
+  late final List<DiningTable> _order = List.of(widget.tables);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('${widget.hall.name}: drag to arrange', style: theme.textTheme.titleMedium),
+            ),
+            Flexible(
+              child: ReorderableListView(
+                shrinkWrap: true,
+                buildDefaultDragHandles: false,
+                onReorder: (from, to) => setState(() {
+                  if (to > from) to -= 1;
+                  _order.insert(to, _order.removeAt(from));
+                }),
+                children: [
+                  for (final (i, t) in _order.indexed)
+                    ListTile(
+                      key: ValueKey(t.id),
+                      leading: CircleAvatar(child: Text('${i + 1}')),
+                      title: Text('T${t.tableNumber}'),
+                      subtitle: Text('${t.capacity} seats'),
+                      trailing: ReorderableDragStartListener(
+                        index: i,
+                        child: const Icon(Icons.drag_handle),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: FilledButton(
+                onPressed: () => Navigator.pop(context, [for (final t in _order) t.id]),
+                child: const Text('Save order'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
