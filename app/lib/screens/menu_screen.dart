@@ -143,6 +143,15 @@ class _MenuScreenState extends State<MenuScreen> {
       ),
     );
     if (!mounted || selected == null || draft.addOnTo?.id == selected.id) return;
+    final lock = selected.lock;
+    if (lock != null &&
+        lock.session != context.read<PosRepository>().sessionId &&
+        lock.isLiveAt(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Order #${selected.id} abhi ${lock.staffName} ke paas khula hai')),
+      );
+      return;
+    }
     if (draft.hasUnsentOrder) {
       final discard = await showDialog<bool>(
         context: context,
@@ -212,7 +221,9 @@ class _MenuScreenState extends State<MenuScreen> {
     final title = addOn != null
         ? 'Add-on · Order #${addOn.id}'
         : order.isDineIn
-            ? 'Dine-in · Table ${order.table?.tableNumber ?? '—'}'
+            ? (order.waitingForTable
+                ? 'Dine-in · Table waiting'
+                : 'Dine-in · Table ${order.table?.tableNumber ?? '—'}')
             : 'Take an order';
     final subtitle = order.isDineIn
         ? [order.hall?.name, order.server?.name].nonNulls.join(' · ')
