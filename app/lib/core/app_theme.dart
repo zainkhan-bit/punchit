@@ -257,3 +257,5 @@ String longDateLabel(DateTime d) =>
 
 String shortDateLabel(DateTime d) =>
     '${d.day} ${_months[d.month - 1].substring(0, 3)} ${d.year}';
+
+String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';
