@@ -6,6 +6,9 @@ import '../../core/app_theme.dart';
 import '../../data/mock_pos_repository.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
+import '../../providers/order_provider.dart';
+import '../../saas/saas_session.dart';
+import '../../saas/subscription_card.dart' show openSubscription;
 import '../../widgets/ui_kit.dart';
 import 'categories_screen.dart';
 import 'floor_screen.dart';
@@ -131,6 +134,15 @@ class _RestaurantSettingsScreenState extends State<RestaurantSettingsScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(AppDimensions.screenPadding),
                 children: [
+                  if (SaasSession.of(context)?.isOwner == true &&
+                      context.read<OrderProvider>().loggedInStaff?.role == StaffRoles.owner) ...[
+                    ListRowCard(
+                      title: 'Subscription & devices',
+                      subtitle: 'Plan, access date, restaurant code and linked devices',
+                      onTap: () => openSubscription(context),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
                   if (_loadFailed) ...[
                     const NoteBanner(text: 'Could not load restaurant details.', type: NoteType.warning),
                     TextButton(onPressed: _load, child: const Text('Try again')),

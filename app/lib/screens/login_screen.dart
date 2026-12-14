@@ -6,6 +6,9 @@ import '../core/layout.dart';
 import '../data/pos_repository.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
+import '../saas/saas_root.dart' show ownerStaff;
+import '../saas/saas_session.dart';
+import '../saas/saas_ui.dart' show confirmAction;
 import '../widgets/branding.dart';
 import '../widgets/ui_kit.dart';
 import 'admin/admin_home_screen.dart';
@@ -92,6 +95,39 @@ class _LoginScreenState extends State<LoginScreen> {
     }
 
     _pinCtrl.clear();
+    _enter(staff);
+  }
+
+  /// Owner account on this phone: straight in as the restaurant's owner.
+  Future<void> _continueAsOwner() async {
+    if (_loading) return;
+    final repository = context.read<PosRepository>();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final staff = await ownerStaff(repository).catchError((Object _) => null);
+    if (!mounted) return;
+    setState(() => _loading = false);
+    if (staff == null) {
+      setState(() => _error = 'No active owner in the staff list. Sign in with your employee ID and PIN.');
+      return;
+    }
+    _enter(staff);
+  }
+
+  Future<void> _leave(SaasSession session) async {
+    if (!session.isOwner &&
+        !await confirmAction(context,
+            title: 'Unlink this device?',
+            message: 'Staff will not be able to sign in here until the owner links it again.',
+            confirm: 'Unlink')) {
+      return;
+    }
+    await session.leave();
+  }
+
+  void _enter(Staff staff) {
     context.read<OrderProvider>().login(staff);
     final Route<void> next = staff.isAdmin
         ? MaterialPageRoute(builder: (_) => const AdminHomeScreen())
@@ -105,6 +141,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final offline = !context.watch<PosRepository>().syncsAcrossDevices;
+    final session = SaasSession.of(context);
+    final restaurant = session?.tenant.value;
     final secondaryText = TextStyle(color: scheme.onSurface, fontSize: 14);
 
     return Scaffold(
@@ -132,7 +170,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    Text('Sign in to your employee workspace.', style: secondaryText),
+                    Text(
+                      restaurant == null
+                          ? 'Sign in to your employee workspace.'
+                          : '${restaurant.name} · restaurant code ${restaurant.id}',
+                      style: secondaryText,
+                    ),
                     const SizedBox(height: 20),
                     TextFormField(
                       controller: _codeCtrl,
@@ -191,8 +234,23 @@ class _LoginScreenState extends State<LoginScreen> {
                       loading: _loading,
                       onPressed: _login,
                     ),
+                    if (session != null && session.isOwner) ...[
+                      const SizedBox(height: 8),
+                      SecondaryButton(
+                        label: 'Continue as owner',
+                        onPressed: _loading ? null : _continueAsOwner,
+                      ),
+                    ],
                     const SizedBox(height: 16),
                     Text('Need help? Contact your manager.', style: secondaryText),
+                    if (session != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton(
+                          onPressed: _loading ? null : () => _leave(session),
+                          child: Text(session.isOwner ? 'Sign out of owner account' : 'Unlink this device'),
+                        ),
+                      ),
                     if (offline) ...[
                       const SizedBox(height: 12),
                       const NoteBanner(text: 'Demo mode · Offline', type: NoteType.warning),

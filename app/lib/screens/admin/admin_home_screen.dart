@@ -9,6 +9,7 @@ import '../../models/models.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/motion.dart';
+import '../../saas/subscription_card.dart';
 import '../../widgets/signed_in_staff_card.dart';
 import '../../widgets/ui_kit.dart';
 import '../order_type_screen.dart';
@@ -132,6 +133,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.all(AppDimensions.screenPadding),
                   children: [
+                    SubscriptionCard(staff: staff),
                     if (_loadFailed) ...[
                       NoteBanner(
                         text: _sales == null

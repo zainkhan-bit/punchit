@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 import '../core/bill_calculator.dart';
@@ -272,7 +273,42 @@ class MockPosRepository implements PosRepository {
     const Staff(id: 5, employeeCode: 'M201', name: 'Zain', role: 'manager'),
     const Staff(id: 6, employeeCode: 'O301', name: 'Owner', role: 'owner'),
   ];
-  final Map<int, String> _pins = {1: '1234', 2: '1234', 3: '1234', 4: '1234', 5: '1234', 6: '1234'};
+  final Map<int, String> _pins = {for (final id in [1, 2, 3, 4, 5, 6]) id: hashPin(id, '1234')};
+
+  /// PINs are stored hashed, so a copy of the workspace does not show them.
+  static String hashPin(int staffId, String pin) =>
+      'h1:${sha256.convert(utf8.encode('punchit:$staffId:$pin'))}';
+
+  /// Accepts hashed PINs and plain ones saved by older versions.
+  bool _pinMatches(int staffId, String pin) {
+    final stored = _pins[staffId];
+    if (stored == null) return false;
+    return stored.startsWith('h1:') ? stored == hashPin(staffId, pin) : stored == pin;
+  }
+
+  /// A new restaurant's starting workspace: the sample menu, halls and tables,
+  /// [restaurantName], and the owner as the only staff member (employee ID O001).
+  static String newRestaurantJson({
+    required String restaurantName,
+    required String ownerName,
+    required String ownerPin,
+  }) {
+    final r = MockPosRepository(latency: Duration.zero, sampleOrders: false);
+    const ownerId = 1;
+    r._staff
+      ..clear()
+      ..add(Staff(id: ownerId, employeeCode: 'O001', name: ownerName.trim(), role: StaffRoles.owner));
+    r._pins
+      ..clear()
+      ..[ownerId] = hashPin(ownerId, ownerPin);
+    r._settings = AppSettings(
+      restaurantName: restaurantName.trim(),
+      serviceChargePercent: r._settings.serviceChargePercent,
+      serviceChargeDineInOnly: r._settings.serviceChargeDineInOnly,
+      receiptFooter: r._settings.receiptFooter,
+    );
+    return r.exportJson();
+  }
 
   final List<Station> _stations = [
     const Station(id: 1, name: 'Pizza Make Table'),
@@ -447,7 +483,7 @@ class MockPosRepository implements PosRepository {
     await Future.delayed(_delay);
     final code = employeeCode.trim().toUpperCase();
     for (final s in _staff) {
-      if (s.employeeCode.toUpperCase() == code && s.isActive && _pins[s.id] == pin) {
+      if (s.employeeCode.toUpperCase() == code && s.isActive && _pinMatches(s.id, pin)) {
         _require(StaffRoles.canSignIn(s.role), 'This role has no access yet');
         return s;
       }
@@ -1064,7 +1100,7 @@ class MockPosRepository implements PosRepository {
     Staff build(int id) => Staff(id: id, employeeCode: code, name: name, role: s.role, isActive: s.isActive);
     final saved = _upsert<Staff>(_staff, build(s.id), (x) => x.id, build);
     if (newPin != null) {
-      _pins[saved.id] = newPin;
+      _pins[saved.id] = hashPin(saved.id, newPin);
       _changed();
     }
     return saved;

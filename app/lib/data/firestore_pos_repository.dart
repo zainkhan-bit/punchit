@@ -12,6 +12,7 @@ class FirestorePosRepository implements PosRepository {
   final FirebaseFirestore _db;
   final DocumentReference<Map<String, dynamic>> _doc;
   final bool _allowDemoData;
+  final bool _cacheFirst;
   final bool _sampleOrders;
   final DateTime Function()? _clock;
 
@@ -43,10 +44,12 @@ class FirestorePosRepository implements PosRepository {
     this._db, {
     String path = 'punchit/state',
     bool allowDemoData = false,
+    bool? cacheFirst,
     bool sampleOrders = true,
     DateTime Function()? clock,
   })  : _doc = _db.doc(path),
         _allowDemoData = allowDemoData,
+        _cacheFirst = cacheFirst ?? allowDemoData,
         _sampleOrders = sampleOrders,
         _clock = clock;
 
@@ -69,12 +72,12 @@ class FirestorePosRepository implements PosRepository {
     if (_sub != null) return;
 
     final options = GetOptions(
-      source: _allowDemoData ? Source.serverAndCache : Source.server,
+      source: _cacheFirst ? Source.serverAndCache : Source.server,
     );
     // The app's own workspace opens from the device cache when it has one; the
     // listener below then brings the server copy.
     DocumentSnapshot<Map<String, dynamic>>? cached;
-    if (_allowDemoData) {
+    if (_cacheFirst) {
       try {
         cached = await _doc.get(const GetOptions(source: Source.cache));
       } on FirebaseException {
@@ -308,6 +311,9 @@ class FirestorePosRepository implements PosRepository {
       if (e.code == 'unavailable') {
         _offline = true;
         throw Exception('No internet. The order was not sent. Check the connection and try again.');
+      }
+      if (e.code == 'permission-denied') {
+        throw Exception('This restaurant has no access right now. Ask the owner to check the PunchIt subscription.');
       }
       throw Exception('Could not sync data (${e.code}). Try again.');
     }

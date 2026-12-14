@@ -7,57 +7,86 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_theme.dart';
-import 'data/firestore_pos_repository.dart';
 import 'data/local_store.dart';
 import 'data/mock_pos_repository.dart';
 import 'data/pos_repository.dart';
 import 'firebase_options.dart';
 import 'providers/order_provider.dart';
+import 'saas/auth_gateway.dart';
+import 'saas/saas_root.dart';
+import 'saas/saas_service.dart';
 import 'screens/login_screen.dart';
 import 'widgets/branding.dart';
 import 'widgets/connection_banner.dart';
 import 'widgets/presence_reporter.dart';
 import 'widgets/ui_kit.dart';
 
+/// Offline demo on this device (debug only): `--dart-define=PUNCHIT_DEMO_MODE=true`,
+/// and the default for Linux desktop debug runs.
+bool get useDemoMode =>
+    kDebugMode &&
+    (const bool.hasEnvironment('PUNCHIT_DEMO_MODE')
+        ? const bool.fromEnvironment('PUNCHIT_DEMO_MODE')
+        : !kIsWeb && defaultTargetPlatform == TargetPlatform.linux);
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const WorkspaceStartup());
+  runApp(useDemoMode ? const WorkspaceStartup() : const SaasStartup());
 }
 
-Future<PosRepository> openRepository({
-  bool? demoMode,
-}) async {
-  final useDemo = demoMode ??
-      (const bool.hasEnvironment('PUNCHIT_DEMO_MODE')
-          ? const bool.fromEnvironment('PUNCHIT_DEMO_MODE')
-          : !kIsWeb && defaultTargetPlatform == TargetPlatform.linux);
-  if (kDebugMode && useDemo) {
-    final prefs = await SharedPreferences.getInstance();
-    return MockPosRepository(store: SharedPrefsStore(prefs), sampleOrders: false);
-  }
+/// The offline demo workspace, saved on this device.
+Future<PosRepository> openRepository() async {
+  final prefs = await SharedPreferences.getInstance();
+  return MockPosRepository(store: SharedPrefsStore(prefs), sampleOrders: false);
+}
 
+Future<SaasService> _openSaas() async {
   if (Firebase.apps.every((app) => app.name != '[DEFAULT]')) {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   }
-  // Keep the workspace on the device so the next launch can show it before the network answers.
+  // Keep each restaurant's workspace on the device so the next launch opens before the network answers.
   FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: true);
-  // firestore.rules allow only signed-in users; staff login stays on PIN.
-  final auth = FirebaseAuth.instance;
-  // currentUser is null until the saved session is restored; wait for it, or every launch makes a new user.
-  final saved = auth.currentUser ??
-      await auth.authStateChanges().first.timeout(const Duration(seconds: 5), onTimeout: () => null);
-  if (saved == null) {
-    await auth.signInAnonymously().timeout(const Duration(seconds: 10));
-  }
-  // Seeds the menu, tables and staff only when punchit/state is missing; existing data is kept.
-  final repo = FirestorePosRepository(FirebaseFirestore.instance, allowDemoData: true, sampleOrders: false);
-  try {
-    await repo.start().timeout(const Duration(seconds: 10));
-    return repo;
-  } catch (_) {
-    await repo.dispose();
-    rethrow;
-  }
+  return SaasService(FirebaseFirestore.instance, FirebaseAuthGateway(FirebaseAuth.instance));
+}
+
+/// PunchIt as a multi-restaurant service on Firebase.
+class SaasStartup extends StatefulWidget {
+  const SaasStartup({super.key});
+
+  @override
+  State<SaasStartup> createState() => _SaasStartupState();
+}
+
+class _SaasStartupState extends State<SaasStartup> {
+  late Future<SaasService> _service = _openSaas();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<SaasService>(
+        future: _service,
+        builder: (context, snap) {
+          if (snap.data case final service?) return SaasRoot(service: service);
+          if (snap.hasError) {
+            return PunchItApp(
+              home: Scaffold(
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('PunchIt could not start. Check the connection.'),
+                        const SizedBox(height: 16),
+                        PrimaryButton(label: 'Try again', onPressed: () => setState(() => _service = _openSaas())),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+          return const PunchItApp(home: Scaffold(body: Center(child: AppLogo(size: 96))));
+        },
+      );
 }
 
 class WorkspaceStartup extends StatefulWidget {

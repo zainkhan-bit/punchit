@@ -18,6 +18,7 @@ import 'package:punchit_app/screens/admin/monthly_report_screen.dart';
 import 'package:punchit_app/widgets/order_card.dart';
 
 import 'as_manager.dart';
+import 'saas/saas_screens.dart';
 import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText;
 
 const phoneSize = Size(390, 844);
@@ -166,5 +167,10 @@ void main() {
     await quickAdd(t, 'Fries');
     await clearSearch(t);
     await shot(t, '15-landscape');
+  });
+
+  testWidgets('SaaS screens', skip: skip, (t) async {
+    setScreen(t, phoneSize);
+    await walkSaasScreens(t, (name) => shot(t, name));
   });
 }
