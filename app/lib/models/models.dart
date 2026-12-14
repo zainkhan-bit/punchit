@@ -293,12 +293,16 @@ class DiningTable {
   final int capacity;
   final TableStatus status;
 
+  /// Position in the hall's list as the manager arranged it; 0 = not arranged yet.
+  final int sortOrder;
+
   const DiningTable({
     required this.id,
     required this.hallId,
     required this.tableNumber,
     required this.capacity,
     this.status = TableStatus.free,
+    this.sortOrder = 0,
   });
 
   DiningTable withStatus(TableStatus s) => DiningTable(
@@ -307,7 +311,24 @@ class DiningTable {
     tableNumber: tableNumber,
     capacity: capacity,
     status: s,
+    sortOrder: sortOrder,
   );
+
+  DiningTable withSortOrder(int order) => DiningTable(
+    id: id,
+    hallId: hallId,
+    tableNumber: tableNumber,
+    capacity: capacity,
+    status: status,
+    sortOrder: order,
+  );
+
+  /// Arranged tables first in the manager's order; tables never arranged follow by number.
+  static int compare(DiningTable a, DiningTable b) {
+    final byOrder = (a.sortOrder == 0 ? 1 << 30 : a.sortOrder)
+        .compareTo(b.sortOrder == 0 ? 1 << 30 : b.sortOrder);
+    return byOrder != 0 ? byOrder : a.tableNumber.compareTo(b.tableNumber);
+  }
 
   factory DiningTable.fromJson(Map<String, dynamic> j) => DiningTable(
     id: j['id'],
@@ -319,6 +340,7 @@ class DiningTable {
       'billed' => TableStatus.billed,
       _ => TableStatus.free,
     },
+    sortOrder: (j['sort_order'] as num?)?.toInt() ?? 0,
   );
 
   Map<String, dynamic> toJson() => {
@@ -326,6 +348,7 @@ class DiningTable {
     'hall_id': hallId,
     'table_number': tableNumber,
     'capacity': capacity,
+    if (sortOrder != 0) 'sort_order': sortOrder,
   };
 }
 
@@ -493,11 +516,42 @@ class KitchenTicket {
   };
 }
 
+/// An order open on one device: others see it read-only until [until] passes or it is released.
+class OrderLock {
+  final String session;
+  final int staffId;
+  final String staffName;
+  final DateTime until;
+
+  const OrderLock({
+    required this.session,
+    required this.staffId,
+    required this.staffName,
+    required this.until,
+  });
+
+  bool isLiveAt(DateTime now) => until.isAfter(now);
+
+  factory OrderLock.fromJson(Map<String, dynamic> j) => OrderLock(
+    session: j['session'],
+    staffId: j['staff_id'],
+    staffName: j['staff_name'],
+    until: DateTime.parse(j['until']),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'session': session,
+    'staff_id': staffId,
+    'staff_name': staffName,
+    'until': until.toIso8601String(),
+  };
+}
+
 class PlacedOrder {
   final int id;
   final OrderType type;
-  final Hall? hall;
-  final DiningTable? table;
+  Hall? hall;
+  DiningTable? table;
   final Staff server;
   final String customerName;
   final String customerPhone;
@@ -507,6 +561,7 @@ class PlacedOrder {
   OrderStatus status;
   final List<KitchenTicket> tickets = [];
   Approval? cancelled;
+  OrderLock? lock;
 
   PaymentMethod? paymentMethod;
   double discount = 0;
@@ -550,6 +605,9 @@ class PlacedOrder {
   }
 
   bool get isDineIn => type == OrderType.dineIn;
+
+  /// A dine-in order sent while every table was full; a table is assigned later.
+  bool get awaitsTable => isDineIn && table == null;
   bool get isPaid => status == OrderStatus.paid;
 
   bool get isActive =>
@@ -572,7 +630,7 @@ class PlacedOrder {
   double get change => amountReceived - total;
 
   String get label => isDineIn
-      ? '${hall?.name ?? 'Hall'} · T${table?.tableNumber ?? '-'}'
+      ? (awaitsTable ? 'Dine-in · Table waiting' : '${hall?.name ?? 'Hall'} · T${table?.tableNumber ?? '-'}')
       : (customerName.isEmpty ? 'Takeaway' : 'Takeaway · $customerName');
 
   String get title => '#$id · $label';

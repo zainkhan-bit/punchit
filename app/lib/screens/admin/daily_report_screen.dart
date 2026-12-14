@@ -7,6 +7,7 @@ import '../../models/models.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/ui_kit.dart';
 import 'manager_nav.dart';
+import 'monthly_report_screen.dart';
 import 'order_history_screen.dart';
 import '../../widgets/admin_guard.dart';
 
@@ -204,6 +205,14 @@ class _DailyReportScreenState extends State<DailyReportScreen> {
                             const Divider(height: 20),
                             AmountRow('Tables occupied now', '$_busyTables / $_totalTables', bold: true),
                             const SizedBox(height: 12),
+                            ListRowCard(
+                              title: 'Monthly report',
+                              subtitle: 'Sales, top items and servers by month',
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(builder: (_) => const MonthlyReportScreen()),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                             ListRowCard(
                               title: 'Order history',
                               subtitle: 'Completed orders and payments',

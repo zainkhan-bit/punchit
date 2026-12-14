@@ -28,6 +28,9 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
   Hall? _hall;
   DiningTable? _table;
   Staff? _server;
+
+  /// Send now and assign a table later (every table taken).
+  bool _waiting = false;
   bool _loading = true;
   bool _checking = false;
   bool _loadFailed = false;
@@ -41,6 +44,7 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
     final order = context.read<OrderProvider>();
     _hall = order.hall;
     _table = order.table;
+    _waiting = order.waitingForTable;
     _server = order.server;
     _repo = context.read<PosRepository>();
     _repo.changes.addListener(_loadInitial);
@@ -123,6 +127,13 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
   }
 
   Future<void> _continue() async {
+    if (_waiting) {
+      final server = _server;
+      if (_loading || _checking || server == null) return;
+      context.read<OrderProvider>().setWaitingForTable(server: server);
+      _goOn();
+      return;
+    }
     final hall = _hall;
     final selectedTable = _table;
     final selectedServer = _server;
@@ -147,6 +158,10 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
       table: table!,
       server: server!,
     );
+    _goOn();
+  }
+
+  void _goOn() {
     if (widget.changeOnly) {
       Navigator.of(context).pop();
     } else {
@@ -161,7 +176,22 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
     final theme = Theme.of(context);
     final hallIndex = _halls.indexWhere((hall) => hall.id == _hall?.id);
     final canContinue = !_loading && !_checking && !_loadFailed &&
-        _table != null && _server != null;
+        (_table != null || _waiting) && _server != null;
+    final allTaken = _tables.isNotEmpty && _tables.every((t) => t.status != TableStatus.free);
+    final waitingRow = Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: _WaitingRow(
+        selected: _waiting,
+        highlighted: allTaken,
+        onTap: _checking
+            ? null
+            : () => setState(() {
+                _waiting = true;
+                _table = null;
+                _selectionExpired = false;
+              }),
+      ),
+    );
 
     return Scaffold(
       bottomNavigationBar: SafeArea(
@@ -219,6 +249,16 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
                         ),
                         const SizedBox(height: 12),
                       ],
+                      if (allTaken) ...[
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 8),
+                          child: NoteBanner(
+                            text: 'Saari tables bhari hain. Order abhi bhejo, table baad mein assign karo.',
+                            type: NoteType.info,
+                          ),
+                        ),
+                        waitingRow,
+                      ],
                       if (_tables.isEmpty)
                         Text(
                           _hall == null
@@ -235,12 +275,14 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
                             onTap: !_checking && table.status == TableStatus.free
                                 ? () => setState(() {
                                     _table = table;
+                                    _waiting = false;
                                     _selectionExpired = false;
                                   })
                                 : null,
                           ),
                         ),
-                      if (_tables.isNotEmpty) ...[
+                      if (!allTaken && _hall != null) waitingRow,
+                      if (_tables.isNotEmpty || _waiting) ...[
                         const SizedBox(height: 8),
                         Text('Server', style: theme.textTheme.titleMedium),
                         const SizedBox(height: 8),
@@ -270,6 +312,67 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
                 ),
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WaitingRow extends StatelessWidget {
+  const _WaitingRow({
+    required this.selected,
+    required this.highlighted,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final bool highlighted;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fg = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    return Semantics(
+      selected: selected,
+      button: true,
+      enabled: onTap != null,
+      child: InfoCard(
+        onTap: onTap,
+        color: selected
+            ? scheme.primaryContainer
+            : highlighted
+                ? scheme.secondaryContainer
+                : scheme.surface,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(Icons.hourglass_top_outlined, color: fg),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Table baad mein (waiting)',
+                    style: theme.textTheme.titleMedium?.copyWith(color: fg, fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Order abhi kitchen jaye, table free hone pe assign karo',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (selected) ...[
+              const SizedBox(width: 8),
+              Icon(Icons.check_circle_outline, color: scheme.onPrimaryContainer),
+            ],
           ],
         ),
       ),

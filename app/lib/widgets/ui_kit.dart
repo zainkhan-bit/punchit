@@ -106,7 +106,7 @@ class PrimaryButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 52),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
         ),
         onPressed: loading ? null : onPressed,
         child: loading
@@ -145,7 +145,7 @@ class SecondaryButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           foregroundColor: scheme.primary,
           backgroundColor: scheme.surface,
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 15, fontWeight: FontWeight.w600),
         ),
         onPressed: onPressed,
         child: Text(label, textAlign: TextAlign.center),
@@ -434,6 +434,7 @@ class Pill extends StatelessWidget {
                 child: AnimatedDefaultTextStyle(
                   duration: duration,
                   style: TextStyle(
+                    fontFamily: 'Inter',
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     color: selected ? scheme.onPrimary : scheme.onSurfaceVariant,

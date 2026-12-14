@@ -11,6 +11,9 @@ class OrderProvider extends ChangeNotifier {
   DiningTable? table;
   Staff? server;
 
+  /// Dine-in sent without a table (all full); a table is assigned after sending.
+  bool waitingForTable = false;
+
   String customerName = '';
   String customerPhone = '';
 
@@ -25,13 +28,14 @@ class OrderProvider extends ChangeNotifier {
 
   bool get hasUnsentOrder =>
       cart.isNotEmpty ||
-      (addOnTo == null && table != null) ||
+      (addOnTo == null && (table != null || waitingForTable)) ||
       customerName.trim().isNotEmpty ||
       customerPhone.trim().isNotEmpty;
 
   bool get isDineIn => orderType == OrderType.dineIn;
 
-  bool get hasTableDetails => !isDineIn || (table != null && server != null);
+  bool get hasTableDetails =>
+      !isDineIn || ((table != null || waitingForTable) && server != null);
 
   void login(Staff staff) {
     loggedInStaff = staff;
@@ -59,6 +63,7 @@ class OrderProvider extends ChangeNotifier {
     orderType = order.type;
     hall = order.hall;
     table = order.table;
+    waitingForTable = order.awaitsTable;
     server = order.server;
     notifyListeners();
   }
@@ -71,6 +76,15 @@ class OrderProvider extends ChangeNotifier {
     this.hall = hall;
     this.table = table;
     this.server = server;
+    waitingForTable = false;
+    notifyListeners();
+  }
+
+  void setWaitingForTable({required Staff server}) {
+    hall = null;
+    table = null;
+    this.server = server;
+    waitingForTable = true;
     notifyListeners();
   }
 
@@ -134,6 +148,7 @@ class OrderProvider extends ChangeNotifier {
     orderType = null;
     hall = null;
     table = null;
+    waitingForTable = false;
     server = null;
     customerName = '';
     customerPhone = '';

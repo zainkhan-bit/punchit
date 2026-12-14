@@ -117,7 +117,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final actor = order.loggedInStaff;
     if (type == null || server == null || order.cart.isEmpty ||
         (addOn != null && actor == null) ||
-        (addOn == null && order.isDineIn && order.table == null)) {
+        (addOn == null && order.isDineIn && order.table == null && !order.waitingForTable)) {
       setState(() => _error = 'Check the order items, table, and server before sending.');
       return;
     }
@@ -182,7 +182,9 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final subtitle = addOn != null
         ? 'Add-on · Order #${addOn.id}'
         : order.isDineIn
-        ? '${order.hall?.name ?? 'Dine-in'} · T${order.table?.tableNumber ?? '-'}'
+        ? (order.waitingForTable
+            ? 'Dine-in · Table waiting'
+            : '${order.hall?.name ?? 'Dine-in'} · T${order.table?.tableNumber ?? '-'}')
         : 'Takeaway';
 
     return PopScope(

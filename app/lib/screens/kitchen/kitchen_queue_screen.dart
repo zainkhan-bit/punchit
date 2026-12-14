@@ -325,7 +325,11 @@ class _TicketCard extends StatelessWidget {
     final ticketTime = ticket.status == KitchenStatus.served
         ? '${shortDateLabel(ticket.createdAt)} · ${timeLabel(ticket.createdAt)}'
         : '${minutes < 0 ? 0 : minutes} min';
-    final place = order.isDineIn ? 'Table ${order.table?.tableNumber ?? '-'}' : order.label;
+    final place = order.awaitsTable
+        ? 'Table: waiting'
+        : order.isDineIn
+            ? 'Table ${order.table?.tableNumber ?? '-'}'
+            : order.label;
     final badges = [
       if (ticket.isAddOn) 'ADD-ON #${ticket.batch} · $place',
       if (cancelled) 'CANCELLED',

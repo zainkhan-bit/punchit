@@ -173,7 +173,7 @@ class AppTheme {
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
           minimumSize: buttonMinimum,
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
           shape: buttonShape,
         ),
       ),
@@ -257,3 +257,5 @@ String longDateLabel(DateTime d) =>
 
 String shortDateLabel(DateTime d) =>
     '${d.day} ${_months[d.month - 1].substring(0, 3)} ${d.year}';
+
+String monthLabel(DateTime d) => '${_months[d.month - 1]} ${d.year}';

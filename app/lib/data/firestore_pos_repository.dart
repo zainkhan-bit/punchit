@@ -12,6 +12,11 @@ class FirestorePosRepository implements PosRepository {
   final FirebaseFirestore _db;
   final DocumentReference<Map<String, dynamic>> _doc;
   final bool _allowDemoData;
+  final bool _sampleOrders;
+  final DateTime Function()? _clock;
+
+  @override
+  final String sessionId = MockPosRepository.newSessionId();
 
   late MockPosRepository _engine;
   bool _disposed = false;
@@ -23,8 +28,12 @@ class FirestorePosRepository implements PosRepository {
     this._db, {
     String path = 'punchit/state',
     bool allowDemoData = false,
+    bool sampleOrders = true,
+    DateTime Function()? clock,
   })  : _doc = _db.doc(path),
-        _allowDemoData = allowDemoData;
+        _allowDemoData = allowDemoData,
+        _sampleOrders = sampleOrders,
+        _clock = clock;
 
   @override
   Listenable get changes => _revision;
@@ -57,7 +66,7 @@ class FirestorePosRepository implements PosRepository {
       await _db.runTransaction((tx) async {
         final snapshot = await tx.get(_doc);
         if (!_disposed && snapshot.data()?['json'] == null) {
-          final demo = MockPosRepository(latency: Duration.zero).exportJson();
+          final demo = MockPosRepository(latency: Duration.zero, sampleOrders: _sampleOrders).exportJson();
           tx.set(_doc, _payload(demo));
         }
       });
@@ -99,8 +108,13 @@ class FirestorePosRepository implements PosRepository {
     return json;
   }
 
-  static MockPosRepository _restoreEngine(MemoryStore store) {
-    final engine = MockPosRepository(store: store, latency: Duration.zero);
+  MockPosRepository _restoreEngine(MemoryStore store) {
+    final engine = MockPosRepository(
+      store: store,
+      latency: Duration.zero,
+      sessionId: sessionId,
+      clock: _clock,
+    );
     // The local engine clears the store when restoration fails.
     if (store.read() == null) {
       throw StateError('Workspace data is invalid.');
@@ -160,7 +174,7 @@ class FirestorePosRepository implements PosRepository {
   @override
   Future<void> resetDemoData() async {
     if (!_allowDemoData) throw StateError('Demo reset is unavailable.');
-    final fresh = MockPosRepository(latency: Duration.zero).exportJson();
+    final fresh = MockPosRepository(latency: Duration.zero, sampleOrders: _sampleOrders).exportJson();
     try {
       await _db.runTransaction((tx) async {
         await tx.get(_doc);
@@ -221,6 +235,25 @@ class FirestorePosRepository implements PosRepository {
   @override
   Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) =>
       _write((e) => e.cancelOrder(orderId, approverId: approverId, reason: reason));
+
+  @override
+  Future<OrderLock> lockOrder(int orderId, {required int staffId}) =>
+      _write((e) => e.lockOrder(orderId, staffId: staffId));
+
+  @override
+  Future<void> releaseOrder(int orderId) => _write((e) => e.releaseOrder(orderId));
+
+  @override
+  Future<void> forceUnlockOrder(int orderId, {required int actorId}) =>
+      _write((e) => e.forceUnlockOrder(orderId, actorId: actorId));
+
+  @override
+  Future<void> assignTable(int orderId, int tableId, {required int actorId}) =>
+      _write((e) => e.assignTable(orderId, tableId, actorId: actorId));
+
+  @override
+  Future<void> reorderTables(int hallId, List<int> tableIds, {required int actorId}) =>
+      _write((e) => e.reorderTables(hallId, tableIds, actorId: actorId));
 
   @override
   Future<AppSettings> getSettings() => _engine.getSettings();

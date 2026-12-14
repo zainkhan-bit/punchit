@@ -158,4 +158,26 @@ void main() {
     expect(draft.server, _employee);
     expect(draft.customerName, 'Draft customer');
   });
+
+  testWidgets('All tables taken: send now and assign a table later', (tester) async {
+    final repo = _TableRepository()..firstStatus = TableStatus.occupied;
+    final draft = OrderProvider()..startOrder(OrderType.dineIn);
+    await _openPicker(tester, repo, draft, changeOnly: true);
+
+    expect(find.textContaining('Saari tables bhari hain'), findsOneWidget);
+    final button = find.widgetWithText(FilledButton, 'Save table');
+    expect(tester.widget<FilledButton>(button).onPressed, isNull);
+
+    await tester.tap(find.text('Table baad mein (waiting)'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open picker'), findsOneWidget);
+    expect(draft.waitingForTable, isTrue);
+    expect(draft.table, isNull);
+    expect(draft.hasTableDetails, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }

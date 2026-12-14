@@ -22,3 +22,9 @@ backend/uploads/
 .DS_Store
 Thumbs.db
 *.log
+
+# ===== Build outputs and tools =====
+*.apk
+*.aab
+**/coverage/
+graphify-out/

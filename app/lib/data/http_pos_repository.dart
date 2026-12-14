@@ -25,6 +25,33 @@ class HttpPosRepository implements PosRepository {
   @override
   bool get syncsAcrossDevices => true;
 
+  @override
+  String get sessionId => _fallbackEngine.sessionId;
+
+  // The REST API has no lock, assignment or table-order endpoints yet: the local rules engine runs them.
+  @override
+  Future<OrderLock> lockOrder(int orderId, {required int staffId}) =>
+      _fallbackEngine.lockOrder(orderId, staffId: staffId);
+
+  @override
+  Future<void> releaseOrder(int orderId) => _fallbackEngine.releaseOrder(orderId);
+
+  @override
+  Future<void> forceUnlockOrder(int orderId, {required int actorId}) =>
+      _fallbackEngine.forceUnlockOrder(orderId, actorId: actorId);
+
+  @override
+  Future<void> assignTable(int orderId, int tableId, {required int actorId}) async {
+    await _fallbackEngine.assignTable(orderId, tableId, actorId: actorId);
+    _notify();
+  }
+
+  @override
+  Future<void> reorderTables(int hallId, List<int> tableIds, {required int actorId}) async {
+    await _fallbackEngine.reorderTables(hallId, tableIds, actorId: actorId);
+    _notify();
+  }
+
   void _notify() => _revision.value++;
 
   Map<String, String> get _headers => {
