@@ -379,7 +379,7 @@ class _MenuScreenState extends State<MenuScreen> {
                 subtitle: subtitle,
                 trailing: order.isDineIn && addOn == null
                     ? IconButton(
-                        tooltip: 'Table badlo',
+                        tooltip: 'Change table',
                         icon: const Icon(Icons.table_restaurant_outlined),
                         onPressed: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(

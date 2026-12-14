@@ -165,7 +165,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         floatingLabelBehavior: FloatingLabelBehavior.always,
                         counterText: '',
                         suffixIcon: IconButton(
-                          tooltip: _showPin ? 'PIN chhupao' : 'PIN dikhao',
+                          tooltip: _showPin ? 'Hide PIN' : 'Show PIN',
                           constraints: const BoxConstraints(
                             minWidth: AppDimensions.minTouchTarget,
                             minHeight: AppDimensions.minTouchTarget,

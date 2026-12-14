@@ -21,7 +21,7 @@ Future<bool> confirmSignOut(BuildContext context) async {
           TextButton(
             autofocus: hasDraft,
             onPressed: () => Navigator.pop(ctx, false),
-            child: Text(hasDraft ? 'Keep draft' : 'Nahi'),
+            child: Text(hasDraft ? 'Keep draft' : 'No'),
           ),
           FilledButton(
             style: hasDraft
@@ -31,7 +31,7 @@ Future<bool> confirmSignOut(BuildContext context) async {
                   )
                 : null,
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(hasDraft ? 'Discard and sign out' : 'Haan, sign out'),
+            child: Text(hasDraft ? 'Discard and sign out' : 'Yes, sign out'),
           ),
         ],
       );

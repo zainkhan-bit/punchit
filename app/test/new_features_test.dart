@@ -115,15 +115,15 @@ Future<OrderProvider> _openReview(
 }
 
 void main() {
-  testWidgets('PIN dikhao / chhupao', (t) async {
+  testWidgets('Show PIN / Hide PIN', (t) async {
     phoneSize(t);
     await t.pumpWidget(buildApp());
     await t.enterText(find.byType(TextFormField).at(1), '1234');
     await t.pump();
-    expect(find.byTooltip('PIN dikhao'), findsOneWidget);
-    await t.tap(find.byTooltip('PIN dikhao'));
+    expect(find.byTooltip('Show PIN'), findsOneWidget);
+    await t.tap(find.byTooltip('Show PIN'));
     await t.pump();
-    expect(find.byTooltip('PIN chhupao'), findsOneWidget);
+    expect(find.byTooltip('Hide PIN'), findsOneWidget);
   });
 
   testWidgets('Search clear, clear cart, discount aur sign out confirm', (t) async {
@@ -144,7 +144,7 @@ void main() {
     await t.pumpAndSettle();
     await tapText(t, 'View order · 1 item · Rs 650');
     await tapText(t, 'Clear cart');
-    await tapText(t, 'Haan, clear');
+    await tapText(t, 'Yes, clear');
     expect(find.text('The cart is empty. Go back and add items.'), findsOneWidget);
 
     await t.tap(find.byIcon(Icons.chevron_left).first);
@@ -175,13 +175,13 @@ void main() {
     await t.pumpAndSettle();
     await tapText(t, 'Sign out');
     await t.pumpAndSettle();
-    await tapText(t, 'Nahi');
+    await tapText(t, 'No');
     expect(find.textContaining('Hello, Ali'), findsOneWidget);
     await t.tap(find.byIcon(Icons.menu));
     await t.pumpAndSettle();
     await tapText(t, 'Sign out');
     await t.pumpAndSettle();
-    await tapText(t, 'Haan, sign out');
+    await tapText(t, 'Yes, sign out');
     await t.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
   });
@@ -198,7 +198,7 @@ void main() {
     await t.pumpAndSettle();
     await tapText(t, 'Sign out');
     await t.pumpAndSettle();
-    await tapText(t, 'Haan, sign out');
+    await tapText(t, 'Yes, sign out');
     await t.pumpAndSettle();
   });
 
