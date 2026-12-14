@@ -11,11 +11,11 @@ Future<bool> confirmSignOut(BuildContext context) async {
       final scheme = Theme.of(ctx).colorScheme;
       return AlertDialog(
         scrollable: true,
-        title: const Text('Sign out karna hai?'),
+        title: const Text('Sign out?'),
         content: Text(
           hasDraft
               ? 'Signing out will discard your unsent order.'
-              : 'Agla banda apni Employee ID aur PIN se login karega.',
+              : 'The next person signs in with their own employee ID and PIN.',
         ),
         actions: [
           TextButton(

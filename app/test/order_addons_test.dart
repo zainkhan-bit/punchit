@@ -111,7 +111,7 @@ void main() {
       expect(o.kitchenStatus, KitchenStatus.ready);
       await expectLater(
         repo.updateKitchenStatus(999, 2, KitchenStatus.ready, actorId: 4),
-        throwsA(isA<PosRuleException>().having((e) => e.message, 'message', 'KOT #2 nahi mila')),
+        throwsA(isA<PosRuleException>().having((e) => e.message, 'message', 'KOT #2 not found')),
       );
       await expectLater(
         repo.updateKitchenStatus(999, 1, KitchenStatus.served, actorId: 1),
@@ -138,17 +138,17 @@ void main() {
 
     bothRepos('Kitchen add-on nahi bhej sakti', (repo) async {
       await expectLater(repo.addItems(998, [await line(repo, 'Fries')], actorId: 4),
-          rule('Sirf server, manager ya owner add-on bhej sakta hai'));
+          rule('Only a server, manager or owner can send add-ons'));
     });
 
     bothRepos('Paid order pe add-on reject', (repo) async {
       await expectLater(repo.addItems(996, [await line(repo, 'Fries')], actorId: 1),
-          rule('Order #996 ki payment ho chuki hai, add-on nahi lag sakta'));
+          rule('Order #996 is already paid; add-ons are not allowed'));
     });
 
     bothRepos('Cancelled order pe add-on reject', (repo) async {
       await expectLater(repo.addItems(999, [await line(repo, 'Fries')], actorId: 1),
-          rule('Order #999 cancel ho chuka hai'));
+          rule('Order #999 has been cancelled'));
     }, json: cancelledJson());
   });
 
@@ -203,9 +203,9 @@ void main() {
       final drink = (await orderOf(repo, 998)).items.firstWhere((l) => l.item.name == 'Soft Drink');
       expect(drink.quantity, 2);
       await expectLater(repo.voidItem(998, drink.lineId, approverId: 1, reason: 'Galti'),
-          rule('Sirf manager ya owner void kar sakta hai'));
+          rule('Only a manager or owner can void'));
       await expectLater(repo.voidItem(998, drink.lineId, approverId: 5, reason: '  '),
-          rule('Void ki wajah likho'));
+          rule('Enter a reason for the void'));
       final before = (await orderOf(repo, 998)).subtotal;
 
       await repo.voidItem(998, drink.lineId, approverId: 5, reason: 'Customer ne mana kiya', quantity: 1);
@@ -217,7 +217,7 @@ void main() {
       expect(drinks.last.lineId, 3);
       expect(o.subtotal, before - 150);
       expect(o.itemCount, 2);
-      await expectLater(repo.voidItem(998, 3, approverId: 5, reason: 'x'), rule('Yeh item pehle se void hai'));
+      await expectLater(repo.voidItem(998, 3, approverId: 5, reason: 'x'), rule('This item is already voided'));
     });
 
     bothRepos('Poori qty default, owner bhi void kar sakta hai', (repo) async {
@@ -231,16 +231,16 @@ void main() {
     bothRepos('Aakhri item void nahi hota', (repo) async {
       final burger = (await orderOf(repo, 999)).items.single;
       await expectLater(repo.voidItem(999, burger.lineId, approverId: 5, reason: 'x'),
-          rule('Aakhri item void nahi ho sakta, poora order cancel karo'));
+          rule('The last item cannot be voided. Cancel the whole order instead.'));
       await repo.voidItem(999, burger.lineId, approverId: 5, reason: 'x', quantity: 1);
       final again = (await orderOf(repo, 999)).items.first;
       await expectLater(repo.voidItem(999, again.lineId, approverId: 5, reason: 'x'),
-          rule('Aakhri item void nahi ho sakta, poora order cancel karo'));
+          rule('The last item cannot be voided. Cancel the whole order instead.'));
     });
 
     bothRepos('Paid order pe void reject', (repo) async {
       await expectLater(repo.voidItem(996, 1, approverId: 5, reason: 'x'),
-          rule('Order #996 ki payment ho chuki hai, void nahi ho sakta'));
+          rule('Order #996 is already paid; items cannot be voided'));
     });
 
     bothRepos('Inactive manager void approve nahi kar sakta', (repo) async {
@@ -248,7 +248,7 @@ void main() {
       await repo.saveStaff(Staff(id: zain.id, employeeCode: 'M201', name: 'Zain', role: zain.role, isActive: false));
       expect(await repo.login('M201', '1234'), isNull);
       await expectLater(repo.voidItem(998, 1, approverId: zain.id, reason: 'x'),
-          rule('Sirf manager ya owner void kar sakta hai'));
+          rule('Only a manager or owner can void'));
     });
   });
 
@@ -281,7 +281,7 @@ void main() {
       await fill(t, 'PIN', '1234');
       await fill(t, 'Reason (required)', 'Customer ne cancel kiya');
       await tap(t, find.widgetWithText(FilledButton, 'Void'));
-      expect(find.text('Sirf manager ya owner void kar sakta hai'), findsOneWidget);
+      expect(find.text('Only a manager or owner can void'), findsOneWidget);
       await fill(t, 'Manager/Owner ID', 'M201');
       await fill(t, 'PIN', '9999');
       await tap(t, find.widgetWithText(FilledButton, 'Void'));
@@ -340,8 +340,8 @@ void main() {
   group('Cancel', () {
     bothRepos('Server reject, owner se cancel: table free, kitchen dismiss', (repo) async {
       await expectLater(repo.cancelOrder(998, approverId: 1, reason: 'Customer chala gaya'),
-          rule('Sirf manager ya owner cancel kar sakta hai'));
-      await expectLater(repo.cancelOrder(998, approverId: 6, reason: ''), rule('Cancel ki wajah likho'));
+          rule('Only a manager or owner can cancel'));
+      await expectLater(repo.cancelOrder(998, approverId: 6, reason: ''), rule('Enter a reason for the cancellation'));
 
       await repo.cancelOrder(998, approverId: 6, reason: 'Customer chala gaya');
       final o = await orderOf(repo, 998);
@@ -352,15 +352,15 @@ void main() {
       expect((await repo.getTables(1)).firstWhere((t) => t.tableNumber == 2).status, TableStatus.free);
       expect((await repo.getOrders(activeOnly: true)).any((x) => x.id == 998), isFalse);
 
-      await expectLater(repo.cancelOrder(998, approverId: 6, reason: 'x'), rule('Order #998 cancel ho chuka hai'));
+      await expectLater(repo.cancelOrder(998, approverId: 6, reason: 'x'), rule('Order #998 has been cancelled'));
       await expectLater(repo.updateKitchenStatus(998, 1, KitchenStatus.preparing, actorId: 4),
-          rule('Order #998 band ho chuka hai'));
+          rule('Order #998 is closed'));
       await repo.updateKitchenStatus(998, 1, KitchenStatus.served, actorId: 4); // Dismiss
     });
 
     bothRepos('Paid order cancel nahi hota', (repo) async {
       await expectLater(repo.cancelOrder(996, approverId: 6, reason: 'x'),
-          rule('Order #996 ki payment ho chuki hai, cancel nahi ho sakta'));
+          rule('Order #996 is already paid and cannot be cancelled'));
     });
   });
 

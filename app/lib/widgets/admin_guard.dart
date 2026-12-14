@@ -26,7 +26,7 @@ class NoAccessScreen extends StatelessWidget {
                 Icon(Icons.lock_outline,
                     size: 40, color: theme.colorScheme.onSurfaceVariant),
                 const SizedBox(height: 12),
-                Text('Access nahi hai', style: theme.textTheme.headlineSmall),
+                Text('No access', style: theme.textTheme.headlineSmall),
                 const SizedBox(height: 8),
                 const Text('This screen is for managers and owners.',
                     textAlign: TextAlign.center),

@@ -83,7 +83,7 @@ class OrderCard extends StatelessWidget {
                   if (order.awaitsTable && order.isActive) ...[
                     const SizedBox(height: 6),
                     Text(
-                      'Table assign karo',
+                      'Assign a table',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,

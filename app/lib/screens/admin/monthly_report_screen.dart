@@ -123,7 +123,7 @@ class _MonthlyReportScreenState extends State<MonthlyReportScreen> {
                             const SizedBox(height: 8),
                           ],
                           if (report.isEmpty)
-                            const NoteBanner(text: 'Is mahine koi sale nahi.')
+                            const NoteBanner(text: 'No sales this month.')
                           else ...[
                             Row(
                               children: [

@@ -9,6 +9,7 @@ import '../../models/models.dart';
 import '../../providers/order_provider.dart';
 import '../../widgets/app_drawer.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/signed_in_staff_card.dart';
 import '../../widgets/ui_kit.dart';
 import '../order_type_screen.dart';
 import 'inventory_screen.dart';
@@ -144,6 +145,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       const SkeletonList(count: 3, itemHeight: 68)
                     else
                       Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _MetricRow(
                             title: 'Sales collected today',
@@ -167,7 +169,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           ),
                         ],
                       ),
-                    const SizedBox(height: 4),
+                    const SignedInStaffCard(),
+                    const SizedBox(height: 16),
                     PrimaryButton(
                       label: 'View daily report',
                       onPressed: () => openManagerTab(context, 2),

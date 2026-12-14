@@ -69,7 +69,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Saare items hata dein?'),
-        content: const Text('Cart khali ho jayega. Table aur customer wahi rahenge.'),
+        content: const Text('The cart will be emptied. The table and customer stay the same.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, clear')),
@@ -268,7 +268,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                       const SizedBox(height: 12),
                     ],
                     if (order.cart.isEmpty)
-                      const NoteBanner(text: 'Cart khali hai. Wapas ja kar items add karo.')
+                      const NoteBanner(text: 'The cart is empty. Go back and add items.')
                     else
                       Align(
                         alignment: Alignment.centerRight,
@@ -339,7 +339,7 @@ class _TaxPreview extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'Bill estimate (payment ke hisaab se)',
+              'Bill estimate (by payment method)',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 6),

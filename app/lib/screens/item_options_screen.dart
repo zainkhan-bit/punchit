@@ -79,7 +79,7 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
 
   String? get _validationError {
     for (final g in _item.modifierGroups) {
-      if (_selected[g.id]!.length < g.minSelect) return '${g.name} select karo';
+      if (_selected[g.id]!.length < g.minSelect) return 'Select ${g.name}';
     }
     return null;
   }
@@ -97,7 +97,7 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
       } else if (chosen.length < g.maxSelect) {
         chosen.add(o.id);
       } else {
-        _error = '${g.name}: max ${g.maxSelect} select ho sakti hain';
+        _error = '${g.name}: select up to ${g.maxSelect}';
       }
     });
   }

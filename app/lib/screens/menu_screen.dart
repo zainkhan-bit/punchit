@@ -98,7 +98,7 @@ class _MenuScreenState extends State<MenuScreen> {
 
   void _notAvailable(MenuItem item) {
     ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('${item.name} abhi available nahi')));
+        SnackBar(content: Text('${item.name} is not available right now')));
   }
 
   Future<void> _openOptions(MenuItem item) async {
@@ -148,7 +148,7 @@ class _MenuScreenState extends State<MenuScreen> {
         lock.session != context.read<PosRepository>().sessionId &&
         lock.isLiveAt(DateTime.now())) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Order #${selected.id} abhi ${lock.staffName} ke paas khula hai')),
+        SnackBar(content: Text('Order #${selected.id} is open by ${lock.staffName} on another device')),
       );
       return;
     }
@@ -406,7 +406,7 @@ class _MenuScreenState extends State<MenuScreen> {
                           suffixIcon: _search.isEmpty
                               ? null
                               : IconButton(
-                                  tooltip: 'Search clear karo',
+                                  tooltip: 'Clear search',
                                   icon: const Icon(Icons.close),
                                   onPressed: _clearSearch,
                                 ),

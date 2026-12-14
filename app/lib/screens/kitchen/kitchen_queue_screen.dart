@@ -132,7 +132,7 @@ class _KitchenQueueScreenState extends State<KitchenQueueScreen> {
             ? '$ref dismissed.'
             : switch (status) {
                 KitchenStatus.preparing => '$ref is preparing.',
-                KitchenStatus.ready => '$ref ready hai. ${order.server.name} ko pata chal jayega.',
+                KitchenStatus.ready => '$ref is ready. ${order.server.name} will be notified.',
                 KitchenStatus.served => order.isDineIn ? '$ref marked served.' : '$ref handed over.',
                 KitchenStatus.pending => null,
               };

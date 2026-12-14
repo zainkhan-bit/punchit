@@ -15,6 +15,8 @@ import 'firebase_options.dart';
 import 'providers/order_provider.dart';
 import 'screens/login_screen.dart';
 import 'widgets/branding.dart';
+import 'widgets/connection_banner.dart';
+import 'widgets/presence_reporter.dart';
 import 'widgets/ui_kit.dart';
 
 void main() {
@@ -97,7 +99,7 @@ class _WorkspaceStartupState extends State<WorkspaceStartup> {
               Provider<PosRepository>.value(value: repository),
               ChangeNotifierProvider(create: (_) => OrderProvider()),
             ],
-            child: const PunchItApp(),
+            child: const PresenceReporter(child: PunchItApp()),
           );
         }
         return PunchItApp(
@@ -196,11 +198,12 @@ class PunchItApp extends StatelessWidget {
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
       builder: (context, child) {
+        final content = _withConnectionBanner(context, child!);
         final media = MediaQuery.of(context);
         // Phones and tablets always use the whole screen, in both orientations.
-        if (!usesDeviceFrame) return child!;
+        if (!usesDeviceFrame) return content;
         final desktop = media.size.width > 900;
-        if (!desktop && media.size.width <= 500) return child!;
+        if (!desktop && media.size.width <= 500) return content;
         return Container(
           color: const Color(0xFF0D1411),
           child: Center(
@@ -223,7 +226,7 @@ class PunchItApp extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, box) => MediaQuery(
                     data: media.copyWith(size: box.biggest),
-                    child: child!,
+                    child: content,
                   ),
                 ),
               ),
@@ -234,4 +237,15 @@ class PunchItApp extends StatelessWidget {
       home: home,
     );
   }
+}
+
+/// The network banner sits above every screen once the workspace is open.
+Widget _withConnectionBanner(BuildContext context, Widget child) {
+  final PosRepository repository;
+  try {
+    repository = Provider.of<PosRepository>(context, listen: false);
+  } on ProviderNotFoundException {
+    return child; // Still starting up: no workspace yet.
+  }
+  return ConnectionBanner(issue: repository.syncIssue, child: child);
 }

@@ -52,7 +52,7 @@ class _OrderHistoryScreenState extends State<OrderHistoryScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       children: [
                         if (_orders.isEmpty)
-                          const NoteBanner(text: 'Abhi koi paid order nahi.'),
+                          const NoteBanner(text: 'No paid orders yet.'),
                         for (final o in _orders)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 10),

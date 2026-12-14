@@ -253,7 +253,7 @@ class _ChooseTableScreenState extends State<ChooseTableScreen> {
                         const Padding(
                           padding: EdgeInsets.only(bottom: 8),
                           child: NoteBanner(
-                            text: 'Saari tables bhari hain. Order abhi bhejo, table baad mein assign karo.',
+                            text: 'All tables are taken. Send the order now and assign a table later.',
                             type: NoteType.info,
                           ),
                         ),
@@ -356,12 +356,12 @@ class _WaitingRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Table baad mein (waiting)',
+                    'Assign table later (waiting)',
                     style: theme.textTheme.titleMedium?.copyWith(color: fg, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Order abhi kitchen jaye, table free hone pe assign karo',
+                    'The order goes to the kitchen now; assign a table when one is free',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
                     ),

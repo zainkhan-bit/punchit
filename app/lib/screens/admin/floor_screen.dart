@@ -151,7 +151,7 @@ class _FloorScreenState extends State<FloorScreen> {
     final actor = context.read<OrderProvider>().loggedInStaff;
     if (actor == null) return;
     final repo = context.read<PosRepository>();
-    await _run(() => repo.reorderTables(hall.id, order, actorId: actor.id), 'Tables ki tarteeb save ho gayi');
+    await _run(() => repo.reorderTables(hall.id, order, actorId: actor.id), 'Table order saved');
   }
 
   Color _statusColor(TableStatus s) => switch (s) {
