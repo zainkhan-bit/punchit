@@ -67,6 +67,18 @@ class FakeAuth implements AuthGateway {
 
   @override
   Future<void> signOut() async => _set(null, null, false);
+
+  @override
+  Future<void> reauthenticate(String password) async {
+    final a = accounts[_email];
+    if (a == null || a.password != password) throw SaasException(authMessage('wrong-password'));
+  }
+
+  @override
+  Future<void> deleteCurrentUser() async {
+    accounts.remove(_email);
+    _set(null, null, false);
+  }
 }
 
 /// One fake Firebase project, and a "phone" on it with its own sign-in and clock.

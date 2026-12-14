@@ -1,0 +1,6 @@
+# Copy this file to key.properties (same folder) and fill in your own values.
+# key.properties and the .jks file must never be committed.
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=upload
+storeFile=C:\\Users\\HP\\punchit-upload.jks

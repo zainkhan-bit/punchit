@@ -140,4 +140,17 @@ describe('PunchIt firestore.rules', function () {
     await assertFails(setDoc(doc(ctx(ownerA), 'tenants', 'AAAAAA', 'events', 'x'), { action: 'Approved', at: serverTimestamp() }));
     await assertSucceeds(setDoc(doc(admin(), 'tenants', 'AAAAAA', 'events', 'y'), { action: 'Approved', at: serverTimestamp() }));
   });
+  it('owner deletes their restaurant and account; nobody else can', async () => {
+    await signup(ctx(ownerA), ownerA, 'AAAAAA'); await approve('AAAAAA');
+    await signup(ctx(ownerB), ownerB, 'BBBBBB');
+    await assertFails(deleteDoc(doc(ctx(ownerB), 'tenants', 'AAAAAA', 'state', 'main')));
+    await assertFails(deleteDoc(doc(ctx(ownerB), 'tenants', 'AAAAAA')));
+    await assertFails(deleteDoc(doc(ctx(ownerB), 'owners', 'ownerA')));
+    await assertFails(deleteDoc(doc(device('dev9'), 'tenants', 'AAAAAA', 'state', 'main')));
+    const db = ctx(ownerA);
+    for (const e of (await getDocs(collection(db, 'tenants', 'AAAAAA', 'events'))).docs) await assertSucceeds(deleteDoc(e.ref));
+    await assertSucceeds(deleteDoc(doc(db, 'tenants', 'AAAAAA', 'state', 'main')));
+    await assertSucceeds(deleteDoc(doc(db, 'tenants', 'AAAAAA')));
+    await assertSucceeds(deleteDoc(doc(db, 'owners', 'ownerA')));
+  });
 });

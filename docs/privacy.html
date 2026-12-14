@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Privacy policy · PunchIt</title><style>
+:root{--g:#047857;--t:#111827;--m:#64748B;--b:#E2E8F0;--bg:#F5F7F6}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--t);background:var(--bg);line-height:1.6}
+main{max-width:760px;margin:0 auto;padding:32px 20px 64px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:8px}header img{width:56px;height:56px;border-radius:14px}
+h1{font-size:28px;margin:0}h2{font-size:19px;margin:32px 0 8px;color:var(--g)}
+.muted{color:var(--m);font-size:14px}.card{background:#fff;border:1px solid var(--b);border-radius:14px;padding:18px 20px;margin:16px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--b);padding:8px 6px;text-align:left;vertical-align:top}th{color:var(--m);font-weight:600}
+a{color:var(--g)}ol li,ul li{margin:4px 0}.btn{display:inline-block;background:var(--g);color:#fff;text-decoration:none;padding:12px 18px;border-radius:10px;font-weight:600;margin:6px 8px 6px 0}
+.btn.alt{background:#fff;color:var(--g);border:1px solid var(--g)}footer{margin-top:40px;font-size:13px;color:var(--m)}
+</style></head><body><main>
+<header><img src="logo.png" alt="PunchIt logo"><div><h1>Privacy policy</h1><div class="muted">PunchIt · restaurant order punching app</div></div></header>
+<p class="muted">Last updated: 14 December 2026</p>
+<p>PunchIt is an app that restaurants use to take orders, send them to the kitchen, collect payment and see reports.
+This policy explains what information PunchIt keeps, why, and how you can delete it. It applies to the PunchIt Android app and the PunchIt service.</p>
+
+<h2>Who is responsible</h2>
+<p>PunchIt is run by M. Zain Khan (contact: <a href="mailto:muhammadzainkhan009@gmail.com">muhammadzainkhan009@gmail.com</a>). A restaurant that uses PunchIt decides which staff, menu and order information it enters;
+PunchIt stores and processes that information for the restaurant.</p>
+
+<h2>Information we keep</h2>
+<div class="card"><table>
+<tr><th>Information</th><th>From whom</th><th>Why</th></tr>
+<tr><td>E-mail address and password (the password is handled by Firebase Authentication; PunchIt never sees it)</td><td>Restaurant owners</td><td>To sign in and to contact the owner about the account</td></tr>
+<tr><td>Owner name, phone number, city, restaurant name</td><td>Restaurant owners</td><td>To review new restaurants, manage the subscription and give support</td></tr>
+<tr><td>Staff names, employee IDs, roles and PINs (PINs are stored hashed)</td><td>Entered by the restaurant owner or manager</td><td>So staff can sign in on the restaurant's devices</td></tr>
+<tr><td>Menu, tables, orders, payments recorded (cash or card, amounts), customer name or phone typed for a takeaway order, voids, cancellations and reports</td><td>Entered by restaurant staff</td><td>To run the restaurant's orders, kitchen and reports</td></tr>
+<tr><td>Device name and a random device identifier for linked staff devices; which staff member is signed in and when the device was last active</td><td>The app</td><td>To link a device to one restaurant and show the owner who is signed in</td></tr>
+<tr><td>Usage numbers: number of staff, devices and orders this month, last active date</td><td>The app</td><td>So PunchIt can see that a restaurant is active and apply its plan</td></tr>
+</table></div>
+<p>PunchIt does <b>not</b> collect location, contacts, photos, advertising identifiers or payment card numbers. PunchIt does not show ads and does not sell or share information for advertising.
+Card payments are taken on the restaurant's own card machine; PunchIt only records that a card payment was made.</p>
+
+<h2>Where it is stored</h2>
+<p>Information is stored with Google Firebase (Firebase Authentication and Cloud Firestore), which acts as our processor, and is sent over encrypted connections (HTTPS).
+Each restaurant's information is kept separate: security rules allow only that restaurant's owner and its linked devices to open it.
+The PunchIt platform owner can see a restaurant's name, owner contact details, plan and usage numbers, but not its menu, orders or sales.
+A copy is also kept on the restaurant's devices so the app works through short network drops.</p>
+
+<h2>How long we keep it</h2>
+<p>We keep a restaurant's information while its account exists. When the owner deletes the restaurant and account, the restaurant's information and the owner account are deleted at once.
+Copies in Firebase's own backups may remain for a short time until they are overwritten. Restaurants can delete individual staff, menu items and other records themselves at any time.</p>
+
+<h2>Your choices and rights</h2>
+<ul>
+<li>Owners can see and change their restaurant's details in the app (Settings → Subscription &amp; devices).</li>
+<li>Owners can delete the restaurant and their account in the app; see <a href="delete-account.html">Delete your account</a>.</li>
+<li>Staff can ask their restaurant owner to change or remove their staff record.</li>
+<li>You can e-mail <a href="mailto:muhammadzainkhan009@gmail.com">muhammadzainkhan009@gmail.com</a> to ask for a copy of your information, a correction or deletion. We reply within 30 days.</li>
+</ul>
+
+<h2>Children</h2>
+<p>PunchIt is a business app for restaurant staff. It is not meant for children under 13, and we do not knowingly collect information from them.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version is posted on this page with a new date.</p>
+
+<footer>PunchIt is developed by M. Zain Khan and Sameer Abdullah. Contact: <a href="mailto:muhammadzainkhan009@gmail.com">muhammadzainkhan009@gmail.com</a> ·
+<a href="index.html">Home</a> · <a href="privacy.html">Privacy policy</a> · <a href="delete-account.html">Delete account</a></footer>
+</main></body></html>
