@@ -10,10 +10,10 @@
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Cloud_Firestore-live_sync-FFCA28?logo=firebase&logoColor=black)
 ![Android](https://img.shields.io/badge/Android-phone_%26_tablet-3DDC84?logo=android&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-307_passing-047857)
-![Version](https://img.shields.io/badge/version-1.1-047857)
+![Tests](https://img.shields.io/badge/tests-330%2B_passing-047857)
+![Version](https://img.shields.io/badge/version-2.0-047857)
 
-[Features](#main-features) · [Screenshots](#screenshots) · [Install](#install-the-app-android) · [Demo accounts](#demo-accounts) · [Run from source](#run-from-source) · [Tests](#tests) · [Team](#team-and-contributions)
+[SaaS](#punchit-as-a-saas) · [Features](#main-features) · [Screenshots](#screenshots) · [Install](#install-the-app-android) · [Demo accounts](#demo-accounts) · [Run from source](#run-from-source) · [Tests](#tests) · [Team](#team-and-contributions)
 
 </div>
 
@@ -34,6 +34,7 @@ Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees 
 
 | | |
 | --- | --- |
+| 🏢 **Many restaurants, one app** | Each restaurant signs up, gets approved and works on its own isolated data |
 | ⚡ **Live on every phone** | Cloud Firestore sync — an order sent on one phone appears in the kitchen at once |
 | 🧾 **Kitchen tickets (KOT)** | Every send, add-on, void and cancel reaches the kitchen as its own ticket |
 | 🔒 **No double work** | An order open on one phone is locked on the others; two phones cannot take the same table |
@@ -42,12 +43,56 @@ Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees 
 | 📶 **Network alerts** | A banner on top of every screen when the internet drops or an order is stuck sending |
 | 📊 **Reports** | Daily and monthly sales, top items, sales by server, voids and cancellations |
 
-## What's new in v1.1
+## What's new in v2.0 — PunchIt as a SaaS
 
-- The whole app is in **English** — every message, button and label
-- **Signed in now** list on the manager home: who is signed in, on which device, role, code and last activity
-- **Network banner**: *No internet connection* and *Order is stuck sending* at the top of every screen
-- Full-width cards on the manager home; screenshots refreshed
+- **Restaurant owners sign up with their e-mail** and register their restaurant; it waits for approval
+- **Platform panel** for the app owner: approve or reject, suspend, reactivate, extend access, change plan, private notes, history
+- **Plans and trial:** 14-day free trial, then Basic or Pro; access ends by itself on the end date
+- **Staff devices** are linked to one restaurant with a one-time code; staff then sign in with their PIN
+- **Every restaurant's data is isolated** by Firestore security rules, tested in the Firebase emulator
+- PINs are stored hashed
+
+Earlier in v1.1: English-only app, *Signed in now* list, network banner.
+
+## PunchIt as a SaaS
+
+PunchIt runs many restaurants from one app. There are three kinds of account:
+
+| Account | Signs in with | Can do |
+| --- | --- | --- |
+| **Platform owner** (you) | E-mail + password, listed in `platform_admins` | See every restaurant; approve, reject, suspend, reactivate; extend access; change plan; private notes; history. Cannot read a restaurant's menu, orders or sales. |
+| **Restaurant owner** | E-mail + password | Register one restaurant; once approved, run it as Owner (staff, menu, tables, tax, reports); link and remove staff devices; see plan and days left |
+| **Staff device** | Linked once with a code from the owner | Staff sign in with employee ID + PIN; only that restaurant's data |
+
+**How a restaurant joins**
+
+1. Owner opens the app → **Register a new restaurant** → e-mail and password → restaurant name, phone, city and a 4-digit PIN (their employee ID is `O001`).
+2. The restaurant is **pending**. The platform owner sees it in the platform panel and taps **Approve** → 14-day trial starts.
+3. The owner's screen opens the app by itself. Owner → **Subscription & devices** → **Link a device** shows a restaurant code and a 6-digit code (valid 10 minutes, works once).
+4. On a staff phone: **Link this device** → enter both codes → staff sign in with their PIN.
+5. Before the end date the owner sees a warning; the platform owner taps **Extend 30 days** or **Extend 1 year** after payment. If access ends or the restaurant is suspended, every phone of that restaurant shows why instead of the app. Its data is kept.
+
+| Plan | Devices | Price (set in `app/lib/saas/saas_models.dart`) |
+| --- | --- | --- |
+| Trial | 3 | Free for 14 days |
+| Basic | 5 | Rs 2,999 / month |
+| Pro | 20 | Rs 5,999 / month |
+
+Payments are collected outside the app (bank transfer, JazzCash, Easypaisa); the platform owner records them by extending access.
+
+**Firestore layout**
+
+```
+platform_admins/{uid}              the platform owner (added by hand in the console)
+owners/{uid}                       which restaurant an owner account owns
+tenants/{code}                     restaurant: status, plan, access date, usage numbers
+tenants/{code}/state/main          the restaurant's workspace: menu, staff, orders
+tenants/{code}/devices/{uid}       linked staff devices
+tenants/{code}/link_codes/{code}   one-time device link codes
+tenants/{code}/events/{id}         history: sign-up, approval, plan changes, suspensions
+device_links/{uid}                 which restaurant a staff device belongs to
+platform_notes/{code}              the platform owner's private notes
+```
 
 ## Problem and users
 
@@ -110,6 +155,15 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 | <img src="docs/screenshots/13-daily-report.png" width="230" alt="Daily report"> | <img src="docs/screenshots/14-monthly-report.png" width="230" alt="Monthly report"> | <img src="docs/screenshots/16-network-banner.png" width="230" alt="Network banner: order stuck sending"> |
 | Daily report | Monthly report | Network banner: order stuck sending |
 
+**SaaS screens**
+
+| | | |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/17-saas-welcome.png" width="230" alt="Welcome"> | <img src="docs/screenshots/18-saas-register.png" width="230" alt="Register"> | <img src="docs/screenshots/19-saas-waiting.png" width="230" alt="Waiting for approval"> |
+| Welcome: owner or staff device | Register a restaurant | Waiting for approval |
+| <img src="docs/screenshots/20-platform-console.png" width="230" alt="Platform panel"> | <img src="docs/screenshots/21-platform-restaurant.png" width="230" alt="Restaurant detail"> | <img src="docs/screenshots/22-saas-subscription.png" width="230" alt="Subscription and devices"> |
+| Platform panel | Restaurant: approve, extend, suspend | Owner: plan and device link code |
+
 <img src="docs/screenshots/15-landscape.png" width="700" alt="Landscape">
 
 *Landscape: menu with the current order beside it.*
@@ -125,9 +179,10 @@ Screenshots are generated from the app itself: `cd app && flutter test --update-
 | App | Flutter, Dart |
 | State | Provider |
 | Storage and sync | Cloud Firestore (transactions, live listeners, offline cache) |
-| Sign-in | Firebase Authentication (anonymous device session) + staff PIN in the app |
+| Sign-in | Firebase Authentication: e-mail for owners and the platform owner, anonymous linked devices for staff, staff PIN in the app |
+| Security | Firestore security rules per restaurant, tested with the Firebase emulator (`firestore-tests/`) |
 | Offline demo | `shared_preferences` |
-| Tests | `flutter_test`, `fake_cloud_firestore` |
+| Tests | `flutter_test`, `fake_cloud_firestore`, `@firebase/rules-unit-testing` |
 | Phase 2 (not connected) | Node.js + Express REST API, MySQL (`backend/`, `database/`) |
 
 ## Install the app (Android)
@@ -135,11 +190,13 @@ Screenshots are generated from the app itself: `cd app && flutter test --update-
 1. Open [Releases](https://github.com/zainkhan-bit/punchit/releases) and download `app-arm64-v8a-release.apk` (most phones). Older 32-bit phones: `app-armeabi-v7a-release.apk`.
 2. Open the file and allow *Install unknown apps* when asked.
 3. If Play Protect warns, tap **Install anyway** (the app is not from the Play Store).
-4. Sign in with a demo account below.
+4. Register your restaurant, or link the phone with a code from the owner (see [PunchIt as a SaaS](#punchit-as-a-saas)).
 
 ## Demo accounts
 
-Demo seed accounts for testing and the viva — change the PINs before any real use.
+**Live app:** each restaurant has its own staff. A new restaurant starts with the owner only (`O001` and the PIN chosen at sign-up), a sample menu and tables; the owner adds managers, servers and kitchen staff in **Staff & access**.
+
+**Offline demo** (`--dart-define=PUNCHIT_DEMO_MODE=true`, debug only) uses these seed accounts:
 
 | ID | Role | PIN |
 | --- | --- | --- |
@@ -147,8 +204,6 @@ Demo seed accounts for testing and the viva — change the PINs before any real 
 | `K101` | Kitchen | `1234` |
 | `M201` | Manager | `1234` |
 | `O301` | Owner | `1234` |
-
-A new workspace starts with the menu, tables and staff but **no orders**. Owner → Settings → **Reset demo data** clears all orders on every phone.
 
 ## Run from source
 
@@ -171,15 +226,17 @@ flutter build apk --release --split-per-abi
 # build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 ```
 
-### Firebase setup (once, for your own project)
+### Firebase setup (once)
 
-The repository already points at the team's Firebase project. To use your own:
+The repository already points at the team's Firebase project (free Spark plan is enough).
 
-1. [Firebase console](https://console.firebase.google.com): create a project, then Build → Firestore Database → Create database.
-2. Build → Authentication → Sign-in method → **Anonymous** → Enable.
-3. Firestore → Rules: paste `firestore.rules` from this repository and **Publish**.
-4. In `app/`: `dart pub global activate flutterfire_cli` then `flutterfire configure`.
-5. `flutter run`. The first launch creates the workspace (menu, tables, staff).
+1. [Firebase console](https://console.firebase.google.com) → Build → **Firestore Database** → Create database (if not done).
+2. Build → **Authentication** → Sign-in method → turn on **Email/Password** and **Anonymous**.
+3. Firestore → **Rules**: paste `firestore.rules` from this repository and **Publish** (or `firebase deploy --only firestore:rules` from the repo root).
+4. **Make yourself the platform owner:** register once in the app with your e-mail (you can stop at the restaurant form). In Authentication → Users copy your **User UID**. In Firestore → Start collection `platform_admins` → Document ID = that UID → field `role` (string) = `owner` → Save. Restart the app: you now see the platform panel.
+5. Using your own Firebase project instead: `dart pub global activate flutterfire_cli`, then `flutterfire configure` in `app/`, then steps 1–4.
+
+Old single-restaurant data in `punchit/state` is not used any more; the new rules close it.
 
 ### Icons and splash
 
@@ -199,7 +256,15 @@ flutter analyze
 flutter test
 ```
 
-307 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository: validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner, and every screen in portrait and landscape without overflow.
+Over 330 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository (validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner), the SaaS flows (sign-up, approval, plans and access dates, suspension, device linking and limits, restaurants never sharing data) and every screen in portrait and landscape without overflow.
+
+Security rules run in the Firebase emulator (needs Node.js and Java):
+
+```bash
+cd firestore-tests
+npm install
+npm test        # 13 checks: isolation between restaurants, approval, device links, suspension, expiry
+```
 
 ## Project structure
 
@@ -207,17 +272,20 @@ flutter test
 punchit/
 ├── app/                         Flutter project (open this in Android Studio)
 │   ├── lib/
-│   │   ├── main.dart            startup: Firebase, anonymous sign-in, repository
+│   │   ├── main.dart            startup: Firebase and the SaaS root, or the offline demo
 │   │   ├── core/                theme, bill calculator, layout helpers, monthly report
 │   │   ├── models/              data classes with JSON mapping
 │   │   ├── data/                PosRepository interface; local, Firestore and HTTP repositories
 │   │   ├── providers/           current order and logged-in staff (Provider)
+│   │   ├── saas/                accounts, restaurants, plans, devices, platform panel
 │   │   ├── screens/             server screens, kitchen/, admin/
 │   │   └── widgets/             reusable UI: cards, cart line, approval dialog, admin guard
 │   ├── test/                    unit and widget tests, screenshot generator
 │   └── assets/                  Inter font, logo
 ├── docs/screenshots/            screenshots used here and in the report
-├── firestore.rules              Firestore security rules
+├── firestore.rules              Firestore security rules (one restaurant cannot see another)
+├── firestore-tests/             rules tests in the Firebase emulator
+├── firebase.json                rules deploy and emulator settings
 ├── backend/                     Node.js REST API (Phase 2, not connected)
 └── database/schema.sql          MySQL schema (Phase 2)
 ```
@@ -238,13 +306,19 @@ Screens never touch storage directly: they call `PosRepository`. `MockPosReposit
 - Categories with products, halls with tables and occupied tables cannot be deleted
 - At least one active manager/owner and one active payment method always remain
 - Tax is stored on each paid bill, so later rate changes do not alter old bills
+- A new restaurant is pending until the platform owner approves it; only the platform owner can change status, plan or access date
+- A restaurant's workspace opens only for its owner and its linked devices, only while it is active and before its end date
+- A device link code is 6 digits, works once and expires after 10 minutes; the plan limits how many devices can be linked
+- One restaurant per owner account; the platform owner cannot read a restaurant's orders or sales
 
-## Security limitations (demo)
+## Security limitations
 
-- All data is one Firestore document (`punchit/state`), so Firestore rules cannot tell which staff member may change what; role checks run in the app and its rules engine.
-- Each device signs in **anonymously**; staff identity is the in-app PIN, and PINs are stored in plain text in that document.
+- Each restaurant's workspace is one Firestore document, so rules decide who may open a restaurant, not which staff member may change what inside it; role checks inside a restaurant run in the app and its rules engine.
+- Staff devices sign in **anonymously** and are trusted after linking; staff identity is the in-app PIN. PINs are hashed (SHA-256), but a 4-digit PIN is short, so the device link is the real gate.
+- The device limit per plan is checked when the owner creates a link code, not by the rules.
 - The Firebase API key in `firebase_options.dart` and `google-services.json` identifies the project and is not a secret; access is controlled by `firestore.rules`.
-- Production plan: one Firebase Auth account per staff member with role claims, hashed PINs, one document per order, and role-based rules.
+- Payments are recorded by extending access by hand; there is no payment gateway.
+- Production plan: Cloud Functions for billing and server-side checks, one document per order, per-staff accounts with role claims.
 
 ## Team and contributions
 

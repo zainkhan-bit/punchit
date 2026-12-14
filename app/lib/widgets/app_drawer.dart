@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../core/app_theme.dart';
 import '../models/models.dart';
 import '../providers/order_provider.dart';
+import '../saas/saas_session.dart';
+import '../saas/subscription_card.dart' show openSubscription;
 import '../screens/admin/admin_home_screen.dart';
 import '../screens/admin/daily_report_screen.dart';
 import '../screens/admin/inventory_screen.dart';
@@ -134,6 +136,15 @@ class AppDrawer extends StatelessWidget {
                       label: 'Restaurant Settings',
                       onTap: () => _navTo(context, const RestaurantSettingsScreen()),
                     ),
+                    if (staff?.role == StaffRoles.owner && SaasSession.of(context) != null)
+                      _DrawerItem(
+                        icon: Icons.devices_outlined,
+                        label: 'Subscription & devices',
+                        onTap: () {
+                          Navigator.pop(context);
+                          openSubscription(context);
+                        },
+                      ),
                   ],
 
                   if (staff?.role == StaffRoles.superAdmin) ...[
