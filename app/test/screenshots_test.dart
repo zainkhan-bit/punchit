@@ -176,4 +176,23 @@ void main() {
     setScreen(t, phoneSize);
     await walkSaasScreens(t, (name) => shot(t, name));
   });
+
+  testWidgets('Phone on its side with large text', skip: skip, (t) async {
+    setScreen(t, const Size(858, 390));
+    t.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    final repo = demo();
+    await t.pumpWidget(phone(repo));
+    await shot(t, '24-landscape-login');
+    await login(t, 'S101');
+    await shot(t, '25-landscape-home');
+    await tapText(t, 'Takeaway');
+    await shot(t, '26-landscape-menu');
+    await t.pumpWidget(phone(repo));
+    await login(t, 'K101');
+    await shot(t, '27-landscape-kitchen');
+    await t.pumpWidget(phone(repo));
+    await login(t, 'O301');
+    await shot(t, '28-landscape-admin');
+  });
 }

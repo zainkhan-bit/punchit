@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/app_theme.dart';
+import '../core/layout.dart';
 import 'app_drawer.dart';
 import 'motion.dart';
 
@@ -26,13 +27,16 @@ class ScreenHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasDrawer = Scaffold.hasDrawer(context);
     final scheme = Theme.of(context).colorScheme;
-    const target = BoxConstraints(
-      minWidth: AppDimensions.minTouchTarget,
-      minHeight: AppDimensions.minTouchTarget,
+    final compact = isCompact(context);
+    final target = BoxConstraints(
+      minWidth: compact ? 40 : AppDimensions.minTouchTarget,
+      minHeight: compact ? 40 : AppDimensions.minTouchTarget,
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AppDimensions.screenPadding, 12, AppDimensions.screenPadding, 16),
+      padding: compact
+          ? const EdgeInsets.fromLTRB(AppDimensions.screenPadding, 2, AppDimensions.screenPadding, 6)
+          : const EdgeInsets.fromLTRB(AppDimensions.screenPadding, 12, AppDimensions.screenPadding, 16),
       child: Row(
         children: [
           if (hasDrawer && (showDrawer || !showBack)) ...[
@@ -58,7 +62,9 @@ class ScreenHeader extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: scheme.onSurface),
+                  maxLines: compact ? 1 : null,
+                  overflow: compact ? TextOverflow.ellipsis : null,
+                  style: TextStyle(fontSize: compact ? 18 : 22, fontWeight: FontWeight.bold, color: scheme.onSurface),
                 ),
                 if (subtitle != null)
                   Text(
@@ -74,7 +80,7 @@ class ScreenHeader extends StatelessWidget {
             IconButton(
               constraints: target,
               tooltip: 'User profile',
-              icon: Icon(Icons.account_circle_outlined, size: 28, color: scheme.primary),
+              icon: Icon(Icons.account_circle_outlined, size: compact ? 24 : 28, color: scheme.primary),
               onPressed: () => showProfileModal(context),
             ),
           ],
@@ -104,7 +110,7 @@ class PrimaryButton extends StatelessWidget {
       width: double.infinity,
       child: FilledButton(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(0, 52),
+          minimumSize: Size(0, isCompact(context) ? 42 : 52),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
         ),
@@ -141,7 +147,7 @@ class SecondaryButton extends StatelessWidget {
       width: double.infinity,
       child: OutlinedButton(
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size(0, 52),
+          minimumSize: Size(0, isCompact(context) ? 42 : 52),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           foregroundColor: scheme.primary,
           backgroundColor: scheme.surface,
@@ -172,6 +178,10 @@ class InfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     const radius = BorderRadius.all(Radius.circular(AppDimensions.cardRadius));
+    // Default padding shrinks on short screens; custom padding is kept.
+    final padding = isCompact(context) && this.padding == const EdgeInsets.all(14)
+        ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+        : this.padding;
 
     final card = DecoratedBox(
       decoration: BoxDecoration(
@@ -261,14 +271,14 @@ class StatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textSecondary = isDark ? AppColors.darkTextSecondary : AppColors.textSecondary;
-    const style = TextStyle(fontSize: 22, fontWeight: FontWeight.bold);
+    final style = TextStyle(fontSize: isCompact(context) ? 18 : 22, fontWeight: FontWeight.bold);
 
     return InfoCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label, style: TextStyle(fontSize: 11, color: textSecondary)),
-          const SizedBox(height: 6),
+          SizedBox(height: isCompact(context) ? 2 : 6),
           if (count == null)
             Text(value, style: style)
           else
@@ -424,11 +434,11 @@ class Pill extends StatelessWidget {
             borderRadius: radius,
             onTap: onTap,
             child: Container(
-              constraints: const BoxConstraints(
-                minWidth: AppDimensions.minTouchTarget,
-                minHeight: AppDimensions.minTouchTarget,
+              constraints: BoxConstraints(
+                minWidth: isCompact(context) ? 36 : AppDimensions.minTouchTarget,
+                minHeight: isCompact(context) ? 36 : AppDimensions.minTouchTarget,
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: EdgeInsets.symmetric(horizontal: 10, vertical: isCompact(context) ? 4 : 8),
               child: Center(
                 widthFactor: 1,
                 child: AnimatedDefaultTextStyle(
@@ -728,6 +738,7 @@ class RoleBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (isCompact(context)) return _compact(context, scheme);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -747,6 +758,67 @@ class RoleBottomNav extends StatelessWidget {
           for (final item in items)
             NavigationDestination(icon: Icon(item.icon), label: item.label),
         ],
+      ),
+    );
+  }
+
+  /// A phone on its side has little height: one slim row, icon and label side by side.
+  Widget _compact(BuildContext context, ColorScheme scheme) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 44,
+          child: Row(
+            children: [
+              for (final (i, item) in items.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: i == currentIndex,
+                    button: true,
+                    child: InkWell(
+                      key: ValueKey('nav-${item.label}'),
+                      onTap: () => onTap(i),
+                      child: Center(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: i == currentIndex ? scheme.primaryContainer : null,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(item.icon, size: 20,
+                                  color: i == currentIndex ? scheme.onPrimaryContainer : scheme.onSurfaceVariant),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  item.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Inter',
+                                    fontSize: 13,
+                                    fontWeight: i == currentIndex ? FontWeight.w700 : FontWeight.w500,
+                                    color: i == currentIndex ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

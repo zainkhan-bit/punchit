@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/app_theme.dart';
+import 'core/layout.dart';
 import 'data/local_store.dart';
 import 'data/mock_pos_repository.dart';
 import 'data/pos_repository.dart';
@@ -227,7 +228,7 @@ class PunchItApp extends StatelessWidget {
       darkTheme: AppTheme.dark,
       themeMode: themeMode,
       builder: (context, child) {
-        final content = _withConnectionBanner(context, child!);
+        final content = AdaptiveDensity(child: _withConnectionBanner(context, child!));
         final media = MediaQuery.of(context);
         // Phones and tablets always use the whole screen, in both orientations.
         if (!usesDeviceFrame) return content;
@@ -264,6 +265,24 @@ class PunchItApp extends StatelessWidget {
         );
       },
       home: home,
+    );
+  }
+}
+
+/// On short screens (a phone on its side) everything gets the compact theme, and very
+/// large system font sizes are capped a little so a screen still fits its content.
+class AdaptiveDensity extends StatelessWidget {
+  const AdaptiveDensity({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isCompact(context)) return child;
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: 1.15)),
+      child: Theme(data: AppTheme.compact(Theme.of(context)), child: child),
     );
   }
 }

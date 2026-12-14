@@ -118,6 +118,18 @@ class AppDimensions {
 }
 
 class AppTheme {
+  /// Tighter spacing and slightly smaller text for short screens (a phone on its side).
+  static ThemeData compact(ThemeData t) => t.copyWith(
+        visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        textTheme: t.textTheme.apply(fontSizeFactor: 0.9),
+        inputDecorationTheme: t.inputDecorationTheme.copyWith(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+        listTileTheme: t.listTileTheme.copyWith(dense: true),
+      );
+
   static ThemeData get light => _build(Brightness.light);
   static ThemeData get dark => _build(Brightness.dark);
 

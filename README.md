@@ -10,7 +10,7 @@
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Cloud_Firestore-live_sync-FFCA28?logo=firebase&logoColor=black)
 ![Android](https://img.shields.io/badge/Android-phone_%26_tablet-3DDC84?logo=android&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-351_passing-047857)
+![Tests](https://img.shields.io/badge/tests-359_passing-047857)
 ![Version](https://img.shields.io/badge/version-2.0-047857)
 
 [SaaS](#punchit-as-a-saas) · [Features](#main-features) · [Screenshots](#screenshots) · [Install](#install-the-app-android) · [Demo accounts](#demo-accounts) · [Run from source](#run-from-source) · [Tests](#tests) · [Team](#team-and-contributions)
@@ -46,6 +46,8 @@ Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees 
 | 📊 **Reports** | Daily and monthly sales, top items, sales by server, voids and cancellations |
 
 ## What's new
+
+**v2.2 — fits every screen:** the layout adjusts by itself for phone, phone on its side, tablet and desktop. On a phone turned sideways (short screen) headers, buttons, cards, text and the bottom bar become compact, the home screen splits into two columns and the admin dashboard into a grid, so nothing looks oversized.
 
 **v2.1 — sizes:** products can be sold in sizes, each with its own price (Pizza Small / Medium / Large, Fries Regular / Large). The menu shows *from Rs …*, the server must pick a size, and the size shows on the cart, kitchen ticket, receipt and reports. Managers turn it on per product: **Sold in sizes**.
 
@@ -174,6 +176,10 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 <img src="docs/screenshots/15-landscape.png" width="700" alt="Landscape">
 
 *Landscape: menu with the current order beside it.*
+
+| <img src="docs/screenshots/25-landscape-home.png" width="420" alt="Compact home on a phone on its side"> | <img src="docs/screenshots/28-landscape-admin.png" width="420" alt="Compact admin dashboard"> |
+| :---: | :---: |
+| Phone on its side: compact home, two columns | Compact admin dashboard grid |
 
 </div>
 

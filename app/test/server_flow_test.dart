@@ -26,7 +26,8 @@ Widget phone(PosRepository repo) => MultiProvider(
 Future<void> tap(WidgetTester t, Finder f) async {
   if (f.evaluate().isEmpty) {
     // Lazy lists only build what is on screen.
-    await t.scrollUntilVisible(f.first, 200,
+    // Pass the finder itself: `.first` of a finder with no match throws before any scrolling.
+    await t.scrollUntilVisible(f, 200,
         scrollable: find
             .descendant(
               of: find.byType(ListView),
@@ -320,6 +321,9 @@ void main() {
 
       await t.pumpWidget(phone(server));
       await login(t, 'S101');
+      // The new order is below the tables on a small phone.
+      await t.scrollUntilVisible(find.textContaining('#${order.id}'), 200,
+          scrollable: find.byType(Scrollable).first);
       await tap(t, find.textContaining('#${order.id}'));
       await tapText(t, 'Collect payment');
       final cashField = find.byKey(const ValueKey('cash-received'));

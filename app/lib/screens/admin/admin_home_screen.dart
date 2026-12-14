@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_theme.dart';
+import '../../core/layout.dart';
 import '../../data/pos_repository.dart';
 import '../../models/models.dart';
 import '../../providers/order_provider.dart';
@@ -146,9 +147,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     if (_loading)
                       const SkeletonList(count: 3, itemHeight: 68)
                     else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                      LayoutBuilder(
+                        builder: (context, box) => CardColumns(
+                          // Two or three numbers side by side when the screen is wide enough.
+                          columns: columnsFor(box.maxWidth, minWidth: 240),
+                          spacing: 12,
+                          children: [
                           _MetricRow(
                             title: 'Sales collected today',
                             value: _sales == null ? '—' : rs(_sales!),
@@ -170,6 +174,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                             value: _activeStaffCount?.toString() ?? '—',
                           ),
                         ],
+                        ),
                       ),
                     const SignedInStaffCard(),
                     const SizedBox(height: 16),

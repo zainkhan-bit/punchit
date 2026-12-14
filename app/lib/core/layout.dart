@@ -9,6 +9,35 @@ bool isWide(BoxConstraints c) => c.maxWidth >= 720;
 /// A phone on its side: wide but short.
 bool isLandscape(BoxConstraints c) => c.maxWidth >= 600 && c.maxHeight < 500;
 
+/// The kind of screen the app is on, from the space it gets.
+enum FormFactor {
+  /// A phone held upright.
+  phone,
+
+  /// A phone on its side: wide but short. Everything is made compact.
+  phoneLandscape,
+
+  /// A tablet, or a small window.
+  tablet,
+
+  /// A computer screen or a large window.
+  desktop,
+}
+
+/// Screens this short get the compact size of headers, buttons, cards and the bottom bar.
+const double compactHeight = 500;
+
+FormFactor formFactorFor(Size size) {
+  if (size.height < compactHeight && size.width > size.height) return FormFactor.phoneLandscape;
+  if (size.shortestSide < 600) return FormFactor.phone;
+  return size.width >= 1100 ? FormFactor.desktop : FormFactor.tablet;
+}
+
+FormFactor formFactorOf(BuildContext context) => formFactorFor(MediaQuery.sizeOf(context));
+
+/// A short screen (a phone on its side): use the compact sizes.
+bool isCompact(BuildContext context) => MediaQuery.sizeOf(context).height < compactHeight;
+
 /// How many card columns fit in [width], each at least [minWidth] wide.
 int columnsFor(double width, {double minWidth = 300, int max = 3}) =>
     (width / minWidth).floor().clamp(1, max);
