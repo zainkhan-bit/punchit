@@ -1,16 +1,53 @@
-# PunchIt — Restaurant Order Punching App
+<div align="center">
 
-PunchIt is a Flutter app that takes a restaurant order from the table to the kitchen to the bill, live on every staff phone.
+<img src="app/assets/branding/logo.png" alt="PunchIt logo" width="120">
+
+# PunchIt
+
+**Restaurant order punching app — from the table to the kitchen to the bill, live on every staff phone.**
+
+![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)
+![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
+![Firebase](https://img.shields.io/badge/Cloud_Firestore-live_sync-FFCA28?logo=firebase&logoColor=black)
+![Android](https://img.shields.io/badge/Android-phone_%26_tablet-3DDC84?logo=android&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-307_passing-047857)
+![Version](https://img.shields.io/badge/version-1.1-047857)
+
+[Features](#main-features) · [Screenshots](#screenshots) · [Install](#install-the-app-android) · [Demo accounts](#demo-accounts) · [Run from source](#run-from-source) · [Tests](#tests) · [Team](#team-and-contributions)
+
+</div>
+
+---
+
+| | |
+| --- | --- |
+| **Course** | Mobile Application Development (MAD) — Project 2 |
+| **University** | Riphah International University, Islamabad |
+| **Instructor** | Sir Usman |
+| **Team** | M. Zain Khan (SAP 66157) · Sameer Abdullah (SAP 64860) |
+| **Figma** | [PunchIt — Restaurant POS Prototype](https://www.figma.com/design/9FR4QHRafelroeX5xowQky/PunchIt-%E2%80%94-Restaurant-POS-Prototype?node-id=4-9&t=f21O1SKP7F0Lviyu-1) |
+| **Download** | Android APK on [GitHub Releases](https://github.com/zainkhan-bit/punchit/releases) (v1.0.0 build coming soon) |
 
 Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees each order as a ticket the moment it is sent. Managers control the menu, tables, tax, staff and reports from inside the app — nothing is hard-coded.
 
-Mobile Application Development, Project 2 — Riphah International University, Islamabad.
-Team: **M. Zain Khan** and **Sameer Abdullah**.
+## Highlights
 
-- **Download:** [latest APK on GitHub Releases](https://github.com/zainkhan-bit/punchit/releases/latest)
-- **Figma prototype:** [PunchIt — Restaurant POS Prototype](https://www.figma.com/design/9FR4QHRafelroeX5xowQky/PunchIt-%E2%80%94-Restaurant-POS-Prototype?node-id=4-9&t=f21O1SKP7F0Lviyu-1)
+| | |
+| --- | --- |
+| ⚡ **Live on every phone** | Cloud Firestore sync — an order sent on one phone appears in the kitchen at once |
+| 🧾 **Kitchen tickets (KOT)** | Every send, add-on, void and cancel reaches the kitchen as its own ticket |
+| 🔒 **No double work** | An order open on one phone is locked on the others; two phones cannot take the same table |
+| 🪑 **Tables full? Still take the order** | Send it as *Table waiting* and assign a table when one frees up |
+| 👀 **Who is signed in** | Managers and owners see every signed-in staff member and device, live |
+| 📶 **Network alerts** | A banner on top of every screen when the internet drops or an order is stuck sending |
+| 📊 **Reports** | Daily and monthly sales, top items, sales by server, voids and cancellations |
 
----
+## What's new in v1.1
+
+- The whole app is in **English** — every message, button and label
+- **Signed in now** list on the manager home: who is signed in, on which device, role, code and last activity
+- **Network banner**: *No internet connection* and *Order is stuck sending* at the top of every screen
+- Full-width cards on the manager home; screenshots refreshed
 
 ## Problem and users
 
@@ -58,26 +95,26 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 
 ## Screenshots
 
-| | |
-| --- | --- |
-| ![Login](docs/screenshots/01-login.png) | ![Server home](docs/screenshots/02-order-type.png) |
-| Login | Server home |
-| ![Tables](docs/screenshots/03-tables.png) | ![Menu](docs/screenshots/04-menu.png) |
-| Choose table (with *Table baad mein*) | Menu with live current order |
-| ![Item options](docs/screenshots/05-item-options.png) | ![Review](docs/screenshots/06-review.png) |
-| Crust, toppings, notes | Review with Cash / Card totals |
-| ![Kitchen](docs/screenshots/07-kitchen.png) | ![Order detail](docs/screenshots/08-order-detail.png) |
-| Kitchen queue | Order detail: KOTs, void, add items |
-| ![Approval](docs/screenshots/09-approval.png) | ![Payment](docs/screenshots/10-payment.png) |
-| Manager approval for a void | Collect payment |
-| ![Receipt](docs/screenshots/11-receipt.png) | ![Admin](docs/screenshots/12-admin.png) |
-| Receipt | Manager home |
-| ![Daily report](docs/screenshots/13-daily-report.png) | ![Monthly report](docs/screenshots/14-monthly-report.png) |
-| Daily report | Monthly report |
+<div align="center">
 
-![Landscape](docs/screenshots/15-landscape.png)
+| | | |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-login.png" width="230" alt="Login"> | <img src="docs/screenshots/02-order-type.png" width="230" alt="Server home"> | <img src="docs/screenshots/03-tables.png" width="230" alt="Choose table (or send as waiting)"> |
+| Login | Server home | Choose table (or send as waiting) |
+| <img src="docs/screenshots/04-menu.png" width="230" alt="Menu with live current order"> | <img src="docs/screenshots/05-item-options.png" width="230" alt="Crust, toppings, notes"> | <img src="docs/screenshots/06-review.png" width="230" alt="Review with Cash / Card totals"> |
+| Menu with live current order | Crust, toppings, notes | Review with Cash / Card totals |
+| <img src="docs/screenshots/07-kitchen.png" width="230" alt="Kitchen queue"> | <img src="docs/screenshots/08-order-detail.png" width="230" alt="Order detail: KOTs, void, add items"> | <img src="docs/screenshots/09-approval.png" width="230" alt="Manager approval for a void"> |
+| Kitchen queue | Order detail: KOTs, void, add items | Manager approval for a void |
+| <img src="docs/screenshots/10-payment.png" width="230" alt="Collect payment"> | <img src="docs/screenshots/11-receipt.png" width="230" alt="Receipt"> | <img src="docs/screenshots/12-admin.png" width="230" alt="Manager home with *Signed in now*"> |
+| Collect payment | Receipt | Manager home with *Signed in now* |
+| <img src="docs/screenshots/13-daily-report.png" width="230" alt="Daily report"> | <img src="docs/screenshots/14-monthly-report.png" width="230" alt="Monthly report"> | <img src="docs/screenshots/16-network-banner.png" width="230" alt="Network banner: order stuck sending"> |
+| Daily report | Monthly report | Network banner: order stuck sending |
+
+<img src="docs/screenshots/15-landscape.png" width="700" alt="Landscape">
 
 *Landscape: menu with the current order beside it.*
+
+</div>
 
 Screenshots are generated from the app itself: `cd app && flutter test --update-goldens test/screenshots_test.dart`.
 
@@ -95,7 +132,7 @@ Screenshots are generated from the app itself: `cd app && flutter test --update-
 
 ## Install the app (Android)
 
-1. Open [Releases](https://github.com/zainkhan-bit/punchit/releases/latest) and download `app-arm64-v8a-release.apk` (most phones). Older 32-bit phones: `app-armeabi-v7a-release.apk`.
+1. Open [Releases](https://github.com/zainkhan-bit/punchit/releases) and download `app-arm64-v8a-release.apk` (most phones). Older 32-bit phones: `app-armeabi-v7a-release.apk`.
 2. Open the file and allow *Install unknown apps* when asked.
 3. If Play Protect warns, tap **Install anyway** (the app is not from the Play Store).
 4. Sign in with a demo account below.
@@ -162,7 +199,7 @@ flutter analyze
 flutter test
 ```
 
-About 310 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository: validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner, and every screen in portrait and landscape without overflow.
+307 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository: validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner, and every screen in portrait and landscape without overflow.
 
 ## Project structure
 
@@ -211,9 +248,12 @@ Screens never touch storage directly: they call `PosRepository`. `MockPosReposit
 
 ## Team and contributions
 
+Mobile Application Development, Project 2 — Riphah International University, Islamabad. Instructor: **Sir Usman**.
+
 | | M. Zain Khan | Sameer Abdullah |
 | --- | --- | --- |
-| Main work | First Flutter app; Firebase integration; server flow fixes and tests; role-based access; KOT add-ons, voids and cancels; rotation, logo and speed; waiting orders, order lock, table order, monthly report; README and screenshots | Node.js backend and MySQL schema; Emerald Fusion V3 UI redesign; inventory and super-admin screens; tablet layout with Recall Order; order search; kitchen history |
+| SAP ID | 66157 | 64860 |
+| Main work | First Flutter app; Firebase integration; server flow fixes and tests; role-based access; KOT add-ons, voids and cancels; rotation, logo and speed; waiting orders, order lock, table order, monthly report; English-only app, signed-in staff list and network banner; README and screenshots | Node.js backend and MySQL schema; Emerald Fusion V3 UI redesign; inventory and super-admin screens; tablet layout with Recall Order; order search; kitchen history |
 
 `git shortlog -sne` shows each member's commits (`.mailmap` joins each person's names and e-mails).
 
