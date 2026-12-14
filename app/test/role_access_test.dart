@@ -117,7 +117,7 @@ void main() {
   });
 
   group('Repository', () {
-    const message = 'Sirf kitchen ya manager order ka status badal sakta hai';
+    const message = 'Only the kitchen or a manager can change the order status';
 
     for (final (name, make) in <(String, Future<PosRepository> Function())>[
       ('Mock', () async => MockPosRepository(latency: Duration.zero)),
@@ -266,7 +266,7 @@ void main() {
       addTearDown(t.view.reset);
       await t.pumpWidget(phone(withCashier()));
       await login(t, 'S102');
-      expect(find.text('Is role ka access abhi available nahi'), findsOneWidget);
+      expect(find.text('This role has no access yet'), findsOneWidget);
       expect(find.text('Hello, Hamza'), findsNothing);
     });
   });
@@ -316,9 +316,9 @@ void main() {
     const manager = Staff(id: 5, employeeCode: 'M201', name: 'Zain', role: StaffRoles.manager);
 
     for (final entry in screens.entries) {
-      testWidgets('Server ${entry.key} direct khole to Access nahi hai', (t) async {
+      testWidgets('Server ${entry.key} direct khole to No access', (t) async {
         await openAs(t, server, entry.value);
-        expect(find.text('Access nahi hai'), findsOneWidget);
+        expect(find.text('No access'), findsOneWidget);
         await t.tap(find.text('Go back'));
         await t.pumpAndSettle();
         expect(find.text('Open'), findsOneWidget);
@@ -327,10 +327,10 @@ void main() {
 
     testWidgets('Manager ko Products aur Staff khulti hain', (t) async {
       await openAs(t, manager, const ProductsScreen());
-      expect(find.text('Access nahi hai'), findsNothing);
+      expect(find.text('No access'), findsNothing);
       await t.pumpWidget(const SizedBox());
       await openAs(t, manager, const StaffScreen());
-      expect(find.text('Access nahi hai'), findsNothing);
+      expect(find.text('No access'), findsNothing);
       expect(find.text('Staff & access'), findsOneWidget);
     });
   });

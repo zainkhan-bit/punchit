@@ -547,6 +547,66 @@ class OrderLock {
   };
 }
 
+/// A staff member signed in on one device. Managers and owners see the live list.
+class SignedInSession {
+  final String session;
+  final int staffId;
+  final String staffName;
+  final String employeeCode;
+  final String role;
+  final DateTime signedInAt;
+  final DateTime lastSeen;
+
+  const SignedInSession({
+    required this.session,
+    required this.staffId,
+    required this.staffName,
+    required this.employeeCode,
+    required this.role,
+    required this.signedInAt,
+    required this.lastSeen,
+  });
+
+  /// A device that stops reporting (closed app, no internet) drops off after this.
+  static const timeout = Duration(minutes: 3);
+
+  /// How often a signed-in device reports that it is still there.
+  static const heartbeat = Duration(seconds: 60);
+
+  bool isLiveAt(DateTime now) => now.difference(lastSeen) < timeout;
+
+  factory SignedInSession.fromJson(Map<String, dynamic> j) => SignedInSession(
+    session: j['session'],
+    staffId: j['staff_id'],
+    staffName: j['staff_name'],
+    employeeCode: j['employee_code'],
+    role: j['role'],
+    signedInAt: DateTime.parse(j['signed_in_at']),
+    lastSeen: DateTime.parse(j['last_seen']),
+  );
+
+  Map<String, dynamic> toJson() => {
+    'session': session,
+    'staff_id': staffId,
+    'staff_name': staffName,
+    'employee_code': employeeCode,
+    'role': role,
+    'signed_in_at': signedInAt.toIso8601String(),
+    'last_seen': lastSeen.toIso8601String(),
+  };
+}
+
+/// A connection problem the top banner tells staff about.
+enum SyncIssue {
+  none,
+
+  /// The device cannot reach the server; changes stay on this phone.
+  offline,
+
+  /// An order or change has been waiting on the network for too long.
+  stuck,
+}
+
 class PlacedOrder {
   final int id;
   final OrderType type;

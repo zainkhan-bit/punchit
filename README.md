@@ -44,6 +44,7 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 **Manager / Owner**
 - Void an item (whole or part quantity) or cancel an order with a manager/owner ID, PIN and reason
 - **Order lock:** an order open on one phone is read-only on the others; a manager can force unlock
+- **Signed in now:** the manager home lists who is signed in on which device, with role, code and last activity
 - Products, categories, topping groups, kitchen stations
 - Halls and tables, with **drag-to-arrange** table order
 - Staff with roles and PINs; tax and payment methods; restaurant settings
@@ -51,6 +52,8 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 
 **Everywhere**
 - Live sync across devices (Cloud Firestore) with offline cache
+- **Network banner** at the top of every screen: *No internet* when the server cannot be reached, *Order is stuck sending* when a send waits on the network too long
+- All messages and labels in English
 - Portrait and landscape, phone and tablet layouts
 
 ## Screenshots
@@ -159,7 +162,7 @@ flutter analyze
 flutter test
 ```
 
-About 300 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository: validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, and every screen in portrait and landscape without overflow.
+About 310 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository: validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner, and every screen in portrait and landscape without overflow.
 
 ## Project structure
 
@@ -194,6 +197,7 @@ Screens never touch storage directly: they call `PosRepository`. `MockPosReposit
 - Voided items and cancelled orders stay out of bills and sales and appear in the reports
 - Only kitchen staff and admins change kitchen status; only managers/owners arrange tables or force unlock
 - An order open on another device is read-only; the lock expires after 90 s without a heartbeat
+- A signed-in device reports every 60 s and drops off the *Signed in now* list after 3 minutes of silence
 - Categories with products, halls with tables and occupied tables cannot be deleted
 - At least one active manager/owner and one active payment method always remain
 - Tax is stored on each paid bill, so later rate changes do not alter old bills

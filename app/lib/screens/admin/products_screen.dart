@@ -105,7 +105,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             modifierGroups: item.modifierGroups,
           ));
       if (!mounted) return;
-      setState(() => _banner = '${item.name} ab ${value ? 'available' : 'unavailable'} hai.');
+      setState(() => _banner = '${item.name} is now ${value ? 'available' : 'unavailable'}.');
       _load();
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);

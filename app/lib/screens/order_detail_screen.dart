@@ -103,9 +103,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (staff == null) return;
     try {
       await _repository.forceUnlockOrder(order.id, actorId: staff.id);
-      if (mounted) setState(() => _done = 'Order unlock ho gaya.');
+      if (mounted) setState(() => _done = 'Order unlocked.');
     } catch (e) {
-      if (mounted) setState(() => _done = e is PosRuleException ? e.message : 'Unlock nahi hua. Dobara koshish karo.');
+      if (mounted) setState(() => _done = e is PosRuleException ? e.message : 'Could not unlock. Try again.');
     }
   }
 
@@ -120,7 +120,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         }
       }
     } catch (_) {
-      if (mounted) setState(() => _done = 'Tables load nahi huin. Dobara koshish karo.');
+      if (mounted) setState(() => _done = 'Could not load tables. Try again.');
       return;
     }
     if (!mounted) return;
@@ -131,12 +131,12 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         child: free.isEmpty
             ? const Padding(
                 padding: EdgeInsets.all(AppDimensions.screenPadding),
-                child: Text('Abhi koi table free nahi. Thori der baad dobara dekho.'),
+                child: Text('No table is free right now. Check again in a little while.'),
               )
             : ListView(
                 shrinkWrap: true,
                 children: [
-                  const ListTile(title: Text('Free table chuno')),
+                  const ListTile(title: Text('Choose a free table')),
                   for (final (hall, table) in free)
                     ListTile(
                       leading: const Icon(Icons.table_restaurant_outlined),
@@ -151,9 +151,9 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     if (picked == null || !mounted) return;
     try {
       await _repository.assignTable(order.id, picked.id, actorId: staff.id);
-      if (mounted) setState(() => _done = 'Table T${picked.tableNumber} assign ho gayi.');
+      if (mounted) setState(() => _done = 'Table T${picked.tableNumber} assigned.');
     } catch (e) {
-      if (mounted) setState(() => _done = e is PosRuleException ? e.message : 'Table assign nahi hui. Dobara koshish karo.');
+      if (mounted) setState(() => _done = e is PosRuleException ? e.message : 'Could not assign the table. Try again.');
     }
   }
 
@@ -289,8 +289,8 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ],
                       if (otherLock != null) ...[
                         NoteBanner(
-                          text: 'Order #${order.id} abhi ${otherLock.staffName} ke paas khula hai. '
-                              'Yahan sirf dekh sakte ho.',
+                          text: 'Order #${order.id} is open by ${otherLock.staffName} on another device. '
+                              'You can only view it here.',
                           type: NoteType.warning,
                         ),
                         if (isAdmin)
@@ -306,7 +306,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                       ],
                       if (order.awaitsTable && order.isActive) ...[
                         const NoteBanner(
-                          text: 'Table abhi assign nahi hui. Payment se pehle table assign karo.',
+                          text: 'No table assigned yet. Assign a table before payment.',
                           type: NoteType.info,
                         ),
                         const SizedBox(height: 8),

@@ -20,6 +20,21 @@ abstract class PosRepository {
   /// This app run. An order locked by another session is read-only here.
   String get sessionId;
 
+  /// Connection problems shown in the banner at the top of every screen.
+  ValueListenable<SyncIssue> get syncIssue;
+
+  /// Fires when someone signs in or out on any device.
+  Listenable get presenceChanges;
+
+  /// Records [staff] as signed in on this device; call again as a heartbeat.
+  Future<void> reportSignedIn(Staff staff);
+
+  /// Removes this device from the signed-in list.
+  Future<void> reportSignedOut();
+
+  /// Staff signed in right now, newest sign-in first.
+  Future<List<SignedInSession>> getSignedInStaff();
+
   Future<void> resetDemoData();
 
   Future<Staff?> login(String employeeCode, String pin);

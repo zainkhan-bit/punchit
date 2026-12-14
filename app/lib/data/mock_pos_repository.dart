@@ -58,6 +58,46 @@ class MockPosRepository implements PosRepository {
   @override
   Listenable get changes => _revision;
 
+  final Map<String, SignedInSession> _presence = {};
+  final ValueNotifier<int> _presenceRevision = ValueNotifier<int>(0);
+  static final ValueNotifier<SyncIssue> _alwaysOnline = ValueNotifier<SyncIssue>(SyncIssue.none);
+
+  /// Everything runs on this device, so there is never a network problem.
+  @override
+  ValueListenable<SyncIssue> get syncIssue => _alwaysOnline;
+
+  @override
+  Listenable get presenceChanges => _presenceRevision;
+
+  @override
+  Future<void> reportSignedIn(Staff staff) async {
+    final now = _now();
+    final previous = _presence[sessionId];
+    _presence[sessionId] = SignedInSession(
+      session: sessionId,
+      staffId: staff.id,
+      staffName: staff.name,
+      employeeCode: staff.employeeCode,
+      role: staff.role,
+      signedInAt: previous != null && previous.staffId == staff.id ? previous.signedInAt : now,
+      lastSeen: now,
+    );
+    _presenceRevision.value++;
+  }
+
+  @override
+  Future<void> reportSignedOut() async {
+    if (_presence.remove(sessionId) != null) _presenceRevision.value++;
+  }
+
+  @override
+  Future<List<SignedInSession>> getSignedInStaff() async => liveSessions(_presence.values, _now());
+
+  /// Live sessions, newest sign-in first.
+  static List<SignedInSession> liveSessions(Iterable<SignedInSession> all, DateTime now) =>
+      all.where((s) => s.isLiveAt(now)).toList()
+        ..sort((a, b) => b.signedInAt.compareTo(a.signedInAt));
+
   @override
   bool get syncsAcrossDevices => false;
 
@@ -380,7 +420,7 @@ class MockPosRepository implements PosRepository {
     restaurantName: 'PunchIt Demo Restaurant',
     serviceChargePercent: 0,
     serviceChargeDineInOnly: true,
-    receiptFooter: 'Thank you! Dobara zaroor aayein.',
+    receiptFooter: 'Thank you! Please visit again.',
   );
 
   void _require(bool ok, String message) {
@@ -396,7 +436,7 @@ class MockPosRepository implements PosRepository {
       return created;
     }
     final i = list.indexWhere((e) => idOf(e) == id);
-    _require(i != -1, 'Record nahi mila');
+    _require(i != -1, 'Record not found');
     list[i] = value;
     _changed();
     return value;
@@ -408,7 +448,7 @@ class MockPosRepository implements PosRepository {
     final code = employeeCode.trim().toUpperCase();
     for (final s in _staff) {
       if (s.employeeCode.toUpperCase() == code && s.isActive && _pins[s.id] == pin) {
-        _require(StaffRoles.canSignIn(s.role), 'Is role ka access abhi available nahi');
+        _require(StaffRoles.canSignIn(s.role), 'This role has no access yet');
         return s;
       }
     }
@@ -461,16 +501,16 @@ class MockPosRepository implements PosRepository {
     final lines = _freshLines(items);
 
     final server = _staff.where((s) => s.id == serverId).firstOrNull;
-    _require(server != null, 'Server select karo');
+    _require(server != null, 'Select a server');
 
     Hall? hall;
     DiningTable? table;
     // A dine-in order without a table waits for one; it is assigned later.
     if (type == OrderType.dineIn && tableId != null) {
       final i = _tables.indexWhere((t) => t.id == tableId);
-      _require(i != -1, 'Table select karo');
+      _require(i != -1, 'Select a table');
       final t = _tables[i];
-      _require(t.status == TableStatus.free, 'Table ${t.tableNumber} already occupied hai');
+      _require(t.status == TableStatus.free, 'Table ${t.tableNumber} is already occupied');
       table = t.withStatus(TableStatus.occupied);
       _tables[i] = table;
       hall = _halls.firstWhere((h) => h.id == t.hallId);
@@ -493,15 +533,15 @@ class MockPosRepository implements PosRepository {
 
   /// The cart holds copies; rebuild its lines from the menu as it is now (availability and prices).
   List<CartItem> _freshLines(List<CartItem> items) {
-    _require(items.isNotEmpty, 'Kam az kam 1 item add karo');
+    _require(items.isNotEmpty, 'Add at least 1 item');
     final options = {for (final g in _groups) for (final o in g.options) o.id: o};
     final lines = <CartItem>[];
     for (final line in items) {
       final current = _items.where((i) => i.id == line.item.id).firstOrNull;
-      _require(current != null && current.isAvailable, '${line.item.name} abhi available nahi');
+      _require(current != null && current.isAvailable, '${line.item.name} is not available right now');
       final modifiers = [for (final m in line.modifiers) options[m.id]];
-      _require(!modifiers.contains(null), '${line.item.name} ke options badal gaye hain. Item dobara add karo.');
-      _require(line.quantity > 0, 'Quantity kam az kam 1 ho');
+      _require(!modifiers.contains(null), 'Options for ${line.item.name} have changed. Add the item again.');
+      _require(line.quantity > 0, 'Quantity must be at least 1');
       lines.add(CartItem(
         item: current!,
         modifiers: modifiers.cast<ModifierOption>(),
@@ -515,9 +555,9 @@ class MockPosRepository implements PosRepository {
   /// An order that can still change: not paid and not cancelled.
   PlacedOrder _openOrder(int orderId, String paidMessage) {
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
-    _require(o != null, 'Order nahi mila');
+    _require(o != null, 'Order not found');
     _require(!o!.isPaid, paidMessage);
-    _require(o.status != OrderStatus.cancelled, 'Order #$orderId cancel ho chuka hai');
+    _require(o.status != OrderStatus.cancelled, 'Order #$orderId has been cancelled');
     return o;
   }
 
@@ -525,7 +565,7 @@ class MockPosRepository implements PosRepository {
   void _requireNotLockedByOther(PlacedOrder o) {
     final lock = o.lock;
     if (lock == null || lock.session == sessionId || !lock.isLiveAt(_now())) return;
-    _require(false, 'Order #${o.id} kisi aur device pe khula hai (${lock.staffName})');
+    _require(false, 'Order #${o.id} is open on another device (${lock.staffName})');
   }
 
   Staff _activeStaff(int id, String message) {
@@ -537,9 +577,9 @@ class MockPosRepository implements PosRepository {
   @override
   Future<OrderLock> lockOrder(int orderId, {required int staffId}) async {
     await Future.delayed(_delay);
-    final staff = _activeStaff(staffId, 'Staff nahi mila');
+    final staff = _activeStaff(staffId, 'Staff not found');
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
-    _require(o != null, 'Order nahi mila');
+    _require(o != null, 'Order not found');
     _requireNotLockedByOther(o!);
     final lock = OrderLock(
       session: sessionId,
@@ -564,10 +604,10 @@ class MockPosRepository implements PosRepository {
   @override
   Future<void> forceUnlockOrder(int orderId, {required int actorId}) async {
     await Future.delayed(_delay);
-    final actor = _activeStaff(actorId, 'Sirf manager ya owner unlock kar sakta hai');
-    _require(actor.isAdmin, 'Sirf manager ya owner unlock kar sakta hai');
+    final actor = _activeStaff(actorId, 'Only a manager or owner can unlock');
+    _require(actor.isAdmin, 'Only a manager or owner can unlock');
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
-    _require(o != null, 'Order nahi mila');
+    _require(o != null, 'Order not found');
     if (o!.lock == null) return;
     o.lock = null;
     _changed();
@@ -576,16 +616,16 @@ class MockPosRepository implements PosRepository {
   @override
   Future<void> assignTable(int orderId, int tableId, {required int actorId}) async {
     await Future.delayed(_delay);
-    final actor = _activeStaff(actorId, 'Sirf server, manager ya owner table assign kar sakta hai');
-    _require(actor.role != StaffRoles.kitchen, 'Sirf server, manager ya owner table assign kar sakta hai');
-    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai');
-    _require(o.isDineIn, 'Takeaway order ko table nahi chahiye');
-    _require(o.table == null, 'Order #$orderId ko pehle se table mil chuki hai');
+    final actor = _activeStaff(actorId, 'Only a server, manager or owner can assign a table');
+    _require(actor.role != StaffRoles.kitchen, 'Only a server, manager or owner can assign a table');
+    final o = _openOrder(orderId, 'Order #$orderId is already paid');
+    _require(o.isDineIn, 'Takeaway orders do not need a table');
+    _require(o.table == null, 'Order #$orderId already has a table');
     _requireNotLockedByOther(o);
     final i = _tables.indexWhere((t) => t.id == tableId);
-    _require(i != -1, 'Table nahi mili');
+    _require(i != -1, 'Table not found');
     final t = _tables[i];
-    _require(t.status == TableStatus.free, 'Table ${t.tableNumber} free nahi hai');
+    _require(t.status == TableStatus.free, 'Table ${t.tableNumber} is not free');
     final taken = t.withStatus(
         o.status == OrderStatus.billed ? TableStatus.billed : TableStatus.occupied);
     _tables[i] = taken;
@@ -598,11 +638,11 @@ class MockPosRepository implements PosRepository {
   @override
   Future<void> reorderTables(int hallId, List<int> tableIds, {required int actorId}) async {
     await Future.delayed(_delay);
-    final actor = _activeStaff(actorId, 'Sirf manager ya owner tables ki tarteeb badal sakta hai');
-    _require(actor.isAdmin, 'Sirf manager ya owner tables ki tarteeb badal sakta hai');
+    final actor = _activeStaff(actorId, 'Only a manager or owner can arrange tables');
+    _require(actor.isAdmin, 'Only a manager or owner can arrange tables');
     final inHall = _tables.where((t) => t.hallId == hallId).map((t) => t.id).toSet();
     _require(inHall.length == tableIds.length && inHall.containsAll(tableIds),
-        'Tables ki list purani hai. Screen refresh karo.');
+        'The table list is out of date. Refresh the screen.');
     for (var n = 0; n < tableIds.length; n++) {
       final i = _tables.indexWhere((t) => t.id == tableIds.elementAt(n));
       _tables[i] = _tables[i].withSortOrder(n + 1);
@@ -615,8 +655,8 @@ class MockPosRepository implements PosRepository {
     await Future.delayed(_delay);
     final actor = _staff.where((s) => s.id == actorId).firstOrNull;
     _require(actor != null && actor.isActive && actor.role != StaffRoles.kitchen && StaffRoles.canSignIn(actor.role),
-        'Sirf server, manager ya owner add-on bhej sakta hai');
-    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, add-on nahi lag sakta');
+        'Only a server, manager or owner can send add-ons');
+    final o = _openOrder(orderId, 'Order #$orderId is already paid; add-ons are not allowed');
     _requireNotLockedByOther(o);
     final lines = _freshLines(items);
     final batch = o.tickets.map((t) => t.batch).reduce((a, b) => a > b ? a : b) + 1;
@@ -650,7 +690,7 @@ class MockPosRepository implements PosRepository {
         approver != null &&
             approver.isActive &&
             (approver.role == StaffRoles.manager || approver.role == StaffRoles.owner),
-        'Sirf manager ya owner $who kar sakta hai');
+        'Only a manager or owner can $who');
     return Approval(
       approverId: approver!.id,
       approverName: approver.name,
@@ -664,17 +704,17 @@ class MockPosRepository implements PosRepository {
       {required int approverId, required String reason, int? quantity}) async {
     await Future.delayed(_delay);
     final approval = _approval(approverId, reason, 'void');
-    _require(approval.reason.isNotEmpty, 'Void ki wajah likho');
-    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, void nahi ho sakta');
+    _require(approval.reason.isNotEmpty, 'Enter a reason for the void');
+    final o = _openOrder(orderId, 'Order #$orderId is already paid; items cannot be voided');
     _requireNotLockedByOther(o);
     final i = o.items.indexWhere((l) => l.lineId == lineId);
-    _require(i != -1, 'Item nahi mila');
+    _require(i != -1, 'Item not found');
     final line = o.items[i];
-    _require(!line.isVoided, 'Yeh item pehle se void hai');
+    _require(!line.isVoided, 'This item is already voided');
     final qty = quantity ?? line.quantity;
-    _require(qty >= 1 && qty <= line.quantity, 'Void quantity 1 se ${line.quantity} ke beech ho');
+    _require(qty >= 1 && qty <= line.quantity, 'Void quantity must be between 1 and ${line.quantity}');
     final othersLeft = o.liveItems.any((l) => l != line);
-    _require(othersLeft || qty < line.quantity, 'Aakhri item void nahi ho sakta, poora order cancel karo');
+    _require(othersLeft || qty < line.quantity, 'The last item cannot be voided. Cancel the whole order instead.');
 
     if (qty == line.quantity) {
       line.voided = approval;
@@ -701,8 +741,8 @@ class MockPosRepository implements PosRepository {
   Future<void> cancelOrder(int orderId, {required int approverId, required String reason}) async {
     await Future.delayed(_delay);
     final approval = _approval(approverId, reason, 'cancel');
-    _require(approval.reason.isNotEmpty, 'Cancel ki wajah likho');
-    final o = _openOrder(orderId, 'Order #$orderId ki payment ho chuki hai, cancel nahi ho sakta');
+    _require(approval.reason.isNotEmpty, 'Enter a reason for the cancellation');
+    final o = _openOrder(orderId, 'Order #$orderId is already paid and cannot be cancelled');
     _requireNotLockedByOther(o);
     o
       ..lock = null
@@ -726,13 +766,13 @@ class MockPosRepository implements PosRepository {
     await Future.delayed(_delay);
     final actor = _staff.where((s) => s.id == actorId).firstOrNull;
     _require(actor != null && actor.isActive && actor.canRunKitchen,
-        'Sirf kitchen ya manager order ka status badal sakta hai');
+        'Only the kitchen or a manager can change the order status');
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
-    _require(o != null, 'Order nahi mila');
+    _require(o != null, 'Order not found');
     final dismiss = o!.status == OrderStatus.cancelled && status == KitchenStatus.served;
-    _require(o.isActive || dismiss, 'Order #$orderId band ho chuka hai');
+    _require(o.isActive || dismiss, 'Order #$orderId is closed');
     final ticket = o.tickets.where((t) => t.batch == batch).firstOrNull;
-    _require(ticket != null, 'KOT #$batch nahi mila');
+    _require(ticket != null, 'KOT #$batch not found');
     if (ticket!.status == KitchenStatus.served && status == KitchenStatus.served) return;
     ticket
       ..status = status
@@ -750,13 +790,13 @@ class MockPosRepository implements PosRepository {
   }) async {
     await Future.delayed(_delay);
     final o = _orders.where((x) => x.id == orderId).firstOrNull;
-    _require(o != null, 'Order nahi mila');
-    _require(o!.isActive, 'Order #$orderId ki payment pehle ho chuki hai');
-    _require(!o.awaitsTable, 'Pehle table assign karo');
+    _require(o != null, 'Order not found');
+    _require(o!.isActive, 'Order #$orderId is already paid');
+    _require(!o.awaitsTable, 'Assign a table first');
     _requireNotLockedByOther(o);
     // Use the stored method: the caller's copy may be stale (turned off or tax changed).
     final current = _paymentMethods.where((m) => m.id == method.id).firstOrNull;
-    _require(current != null && current.isActive, '${method.name} abhi band hai');
+    _require(current != null && current.isActive, '${method.name} is turned off');
     _applyPayment(o, current!, discount, amountReceived, reference.trim());
     o.lock = null;
 
@@ -775,7 +815,7 @@ class MockPosRepository implements PosRepository {
       settings: _settings,
       isDineIn: o.isDineIn,
     );
-    _require(amountReceived >= bill.total, 'Received amount bill ke total se kam hai');
+    _require(amountReceived >= bill.total, 'Amount received is less than the bill total');
     o
       ..paymentMethod = method
       ..discount = bill.discount
@@ -805,10 +845,10 @@ class MockPosRepository implements PosRepository {
   Future<MenuCategory> saveCategory(MenuCategory c) async {
     await Future.delayed(_delay);
     final name = c.name.trim();
-    _require(name.isNotEmpty, 'Category ka naam likho');
+    _require(name.isNotEmpty, 'Enter a category name');
     _require(
       !_categories.any((x) => x.id != c.id && x.name.toLowerCase() == name.toLowerCase()),
-      '"$name" naam ki category pehle se hai',
+      'A category named "$name" already exists',
     );
     final clean = MenuCategory(id: c.id, name: name, stationId: c.stationId, sortOrder: c.sortOrder);
     return _upsert<MenuCategory>(_categories, clean, (x) => x.id,
@@ -819,7 +859,7 @@ class MockPosRepository implements PosRepository {
   Future<void> deleteCategory(int id) async {
     await Future.delayed(_delay);
     final count = _items.where((i) => i.categoryId == id).length;
-    _require(count == 0, 'Is category mein $count products hain. Pehle unhein delete ya move karo.');
+    _require(count == 0, 'This category has $count products. Delete or move them first.');
     _categories.removeWhere((c) => c.id == id);
     _changed();
   }
@@ -828,12 +868,12 @@ class MockPosRepository implements PosRepository {
   Future<MenuItem> saveMenuItem(MenuItem item) async {
     await Future.delayed(_delay);
     final name = item.name.trim();
-    _require(name.isNotEmpty, 'Product ka naam likho');
-    _require(item.price >= 0, 'Price sahi likho');
-    _require(_categories.any((c) => c.id == item.categoryId), 'Category select karo');
+    _require(name.isNotEmpty, 'Enter a product name');
+    _require(item.price >= 0, 'Enter a valid price');
+    _require(_categories.any((c) => c.id == item.categoryId), 'Select a category');
     _require(
       !_items.any((x) => x.id != item.id && x.name.toLowerCase() == name.toLowerCase()),
-      '"$name" naam ka product pehle se hai',
+      'A product named "$name" already exists',
     );
     MenuItem build(int id) => MenuItem(
       id: id,
@@ -864,11 +904,11 @@ class MockPosRepository implements PosRepository {
   Future<ModifierGroup> saveModifierGroup(ModifierGroup g) async {
     await Future.delayed(_delay);
     final name = g.name.trim();
-    _require(name.isNotEmpty, 'Group ka naam likho');
-    _require(g.options.isNotEmpty, 'Kam az kam 1 option add karo');
-    _require(g.maxSelect >= 1, 'Max select kam az kam 1 ho');
-    _require(g.minSelect >= 0 && g.minSelect <= g.maxSelect, 'Min select, max se zyada nahi ho sakta');
-    _require(g.minSelect <= g.options.length, 'Min select options se zyada hai');
+    _require(name.isNotEmpty, 'Enter a group name');
+    _require(g.options.isNotEmpty, 'Add at least 1 option');
+    _require(g.maxSelect >= 1, 'Max select must be at least 1');
+    _require(g.minSelect >= 0 && g.minSelect <= g.maxSelect, 'Min select cannot be more than max');
+    _require(g.minSelect <= g.options.length, 'Min select is more than the number of options');
 
     final options = g.options
         .map((o) => o.id == 0
@@ -904,9 +944,9 @@ class MockPosRepository implements PosRepository {
   Future<Station> saveStation(Station s) async {
     await Future.delayed(_delay);
     final name = s.name.trim();
-    _require(name.isNotEmpty, 'Station ka naam likho');
+    _require(name.isNotEmpty, 'Enter a station name');
     final ip = (s.printerIp ?? '').trim();
-    _require(ip.isEmpty || RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(ip), 'Printer IP sahi likho (e.g. 192.168.1.50)');
+    _require(ip.isEmpty || RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(ip), 'Enter a valid printer IP (e.g. 192.168.1.50)');
     Station build(int id) => Station(
       id: id,
       name: name,
@@ -948,7 +988,7 @@ class MockPosRepository implements PosRepository {
   Future<Hall> saveHall(Hall h) async {
     await Future.delayed(_delay);
     final name = h.name.trim();
-    _require(name.isNotEmpty, 'Hall ka naam likho');
+    _require(name.isNotEmpty, 'Enter a hall name');
     return _upsert<Hall>(_halls, Hall(id: h.id, name: name), (x) => x.id, (id) => Hall(id: id, name: name));
   }
 
@@ -956,7 +996,7 @@ class MockPosRepository implements PosRepository {
   Future<void> deleteHall(int id) async {
     await Future.delayed(_delay);
     final count = _tables.where((t) => t.hallId == id).length;
-    _require(count == 0, 'Is hall mein $count tables hain. Pehle tables delete karo.');
+    _require(count == 0, 'This hall has $count tables. Delete them first.');
     _halls.removeWhere((h) => h.id == id);
     _changed();
   }
@@ -964,11 +1004,11 @@ class MockPosRepository implements PosRepository {
   @override
   Future<DiningTable> saveTable(DiningTable t) async {
     await Future.delayed(_delay);
-    _require(t.tableNumber > 0, 'Table number sahi likho');
-    _require(t.capacity > 0, 'Seats kam az kam 1');
+    _require(t.tableNumber > 0, 'Enter a valid table number');
+    _require(t.capacity > 0, 'Seats must be at least 1');
     _require(
       !_tables.any((x) => x.id != t.id && x.hallId == t.hallId && x.tableNumber == t.tableNumber),
-      'Is hall mein Table ${t.tableNumber} pehle se hai',
+      'Table ${t.tableNumber} already exists in this hall',
     );
     final old = _tables.where((x) => x.id == t.id).firstOrNull;
     DiningTable build(int id) => DiningTable(
@@ -986,7 +1026,7 @@ class MockPosRepository implements PosRepository {
   Future<void> deleteTable(int id) async {
     await Future.delayed(_delay);
     final t = _tables.firstWhere((x) => x.id == id);
-    _require(t.status == TableStatus.free, 'Table ${t.tableNumber} pe order chal raha hai, abhi delete nahi ho sakti');
+    _require(t.status == TableStatus.free, 'Table ${t.tableNumber} has an open order and cannot be deleted');
     _tables.removeWhere((x) => x.id == id);
     _changed();
   }
@@ -1002,23 +1042,23 @@ class MockPosRepository implements PosRepository {
     await Future.delayed(_delay);
     final name = s.name.trim();
     final code = s.employeeCode.trim().toUpperCase();
-    _require(name.isNotEmpty, 'Naam likho');
-    _require(code.isNotEmpty, 'Employee code likho');
-    _require(StaffRoles.all.contains(s.role), 'Role select karo');
+    _require(name.isNotEmpty, 'Enter a name');
+    _require(code.isNotEmpty, 'Enter an employee code');
+    _require(StaffRoles.all.contains(s.role), 'Select a role');
     _require(!_staff.any((x) => x.id != s.id && x.employeeCode.toUpperCase() == code),
-        'Employee code $code pehle se kisi aur ka hai');
-    if (s.id == 0) _require(newPin != null, 'Naye staff ka PIN zaroori hai');
-    if (newPin != null) _require(RegExp(r'^\d{4}$').hasMatch(newPin), 'PIN 4 digits ka ho');
+        'Employee code $code is already in use');
+    if (s.id == 0) _require(newPin != null, 'A PIN is required for new staff');
+    if (newPin != null) _require(RegExp(r'^\d{4}$').hasMatch(newPin), 'PIN must be 4 digits');
 
     final old = _staff.where((x) => x.id == s.id).firstOrNull;
     if (old?.role != s.role) {
-      _require(StaffRoles.assignable.contains(s.role), 'Yeh role abhi assign nahi ho sakta');
+      _require(StaffRoles.assignable.contains(s.role), 'This role cannot be assigned yet');
     }
     final wasActiveAdmin = old != null && old.isActive && old.isAdmin;
     final staysActiveAdmin = s.isActive && s.isAdmin;
     if (wasActiveAdmin && !staysActiveAdmin) {
       final otherAdmins = _staff.where((x) => x.id != s.id && x.isActive && x.isAdmin).length;
-      _require(otherAdmins > 0, 'Kam az kam 1 active Manager/Owner hona zaroori hai');
+      _require(otherAdmins > 0, 'At least 1 active manager or owner is required');
     }
 
     Staff build(int id) => Staff(id: id, employeeCode: code, name: name, role: s.role, isActive: s.isActive);
@@ -1034,13 +1074,13 @@ class MockPosRepository implements PosRepository {
   Future<PaymentMethod> savePaymentMethod(PaymentMethod m) async {
     await Future.delayed(_delay);
     final name = m.name.trim();
-    _require(name.isNotEmpty, 'Payment method ka naam likho');
-    _require(m.taxPercent >= 0 && m.taxPercent <= 100, 'Tax 0 se 100% ke beech ho');
+    _require(name.isNotEmpty, 'Enter a payment method name');
+    _require(m.taxPercent >= 0 && m.taxPercent <= 100, 'Tax must be between 0 and 100%');
     _require(!_paymentMethods.any((x) => x.id != m.id && x.name.toLowerCase() == name.toLowerCase()),
-        '"$name" pehle se hai');
+        '"$name" already exists');
     if (!m.isActive) {
       final otherActive = _paymentMethods.where((x) => x.id != m.id && x.isActive).length;
-      _require(otherActive > 0, 'Kam az kam 1 payment method active hona chahiye');
+      _require(otherActive > 0, 'At least 1 payment method must be active');
     }
     PaymentMethod build(int id) => PaymentMethod(id: id, name: name, taxPercent: m.taxPercent, isActive: m.isActive);
     return _upsert<PaymentMethod>(_paymentMethods, build(m.id), (x) => x.id, build);
@@ -1050,7 +1090,7 @@ class MockPosRepository implements PosRepository {
   Future<void> deletePaymentMethod(int id) async {
     await Future.delayed(_delay);
     final otherActive = _paymentMethods.where((x) => x.id != id && x.isActive).length;
-    _require(otherActive > 0, 'Kam az kam 1 payment method active hona chahiye');
+    _require(otherActive > 0, 'At least 1 payment method must be active');
     _paymentMethods.removeWhere((x) => x.id == id);
     _changed();
   }
@@ -1058,8 +1098,8 @@ class MockPosRepository implements PosRepository {
   @override
   Future<AppSettings> saveSettings(AppSettings s) async {
     await Future.delayed(_delay);
-    _require(s.restaurantName.trim().isNotEmpty, 'Restaurant ka naam likho');
-    _require(s.serviceChargePercent >= 0 && s.serviceChargePercent <= 100, 'Service charge 0 se 100% ke beech ho');
+    _require(s.restaurantName.trim().isNotEmpty, 'Enter the restaurant name');
+    _require(s.serviceChargePercent >= 0 && s.serviceChargePercent <= 100, 'Service charge must be between 0 and 100%');
     _settings = s;
     _changed();
     return s;

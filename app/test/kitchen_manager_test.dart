@@ -120,7 +120,7 @@ void main() {
     expect(find.text('Kitchen queue'), findsOneWidget);
     expect(find.text('#999 / Takeaway · Usman'), findsOneWidget);
     await tapText(t, 'Mark ready');
-    expect(find.textContaining('Order #999 ready hai'), findsOneWidget);
+    expect(find.textContaining('Order #999 is ready'), findsOneWidget);
     await tapText(t, 'Ready', last: true);
     expect(find.text('Ready for pickup'), findsOneWidget);
     expect(find.text('#999 / Takeaway · Usman'), findsOneWidget);
@@ -136,7 +136,7 @@ void main() {
     await t.pumpAndSettle();
     await tapText(t, 'Sign out');
     await t.pumpAndSettle();
-    expect(find.text('Sign out karna hai?'), findsOneWidget);
+    expect(find.text('Sign out?'), findsOneWidget);
     await tapText(t, 'Haan, sign out');
     await t.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
@@ -161,7 +161,7 @@ void main() {
     await t.tap(find.byType(Switch).first);
     await t.pump(const Duration(seconds: 1));
     await t.pumpAndSettle();
-    expect(find.textContaining('ab unavailable hai'), findsOneWidget);
+    expect(find.textContaining('is now unavailable'), findsOneWidget);
 
     await tapText(t, 'Reports');
     await t.pump(const Duration(milliseconds: 500));

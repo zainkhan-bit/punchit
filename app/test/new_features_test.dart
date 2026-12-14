@@ -135,7 +135,7 @@ void main() {
     await t.enterText(find.byType(TextField).first, 'zinger');
     await t.pumpAndSettle();
     expect(find.text('SEARCH RESULTS'), findsOneWidget);
-    await t.tap(find.byTooltip('Search clear karo'));
+    await t.tap(find.byTooltip('Clear search'));
     await t.pumpAndSettle();
     expect(find.text('SEARCH RESULTS'), findsNothing);
 
@@ -145,7 +145,7 @@ void main() {
     await tapText(t, 'View order · 1 item · Rs 650');
     await tapText(t, 'Clear cart');
     await tapText(t, 'Haan, clear');
-    expect(find.text('Cart khali hai. Wapas ja kar items add karo.'), findsOneWidget);
+    expect(find.text('The cart is empty. Go back and add items.'), findsOneWidget);
 
     await t.tap(find.byIcon(Icons.chevron_left).first);
     await t.pumpAndSettle();
@@ -163,7 +163,7 @@ void main() {
     expect(find.text('Rs 696'), findsWidgets);
     await t.enterText(find.byType(TextFormField).at(0), '5000');
     await t.pumpAndSettle();
-    expect(find.text('Discount subtotal se zyada nahi ho sakta'), findsOneWidget);
+    expect(find.text('Discount cannot be more than the subtotal'), findsOneWidget);
     await t.enterText(find.byType(TextFormField).at(0), '50');
     await t.pumpAndSettle();
     await tapText(t, 'Confirm cash payment');

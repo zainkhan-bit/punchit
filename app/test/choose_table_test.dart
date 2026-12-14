@@ -164,11 +164,11 @@ void main() {
     final draft = OrderProvider()..startOrder(OrderType.dineIn);
     await _openPicker(tester, repo, draft, changeOnly: true);
 
-    expect(find.textContaining('Saari tables bhari hain'), findsOneWidget);
+    expect(find.textContaining('All tables are taken'), findsOneWidget);
     final button = find.widgetWithText(FilledButton, 'Save table');
     expect(tester.widget<FilledButton>(button).onPressed, isNull);
 
-    await tester.tap(find.text('Table baad mein (waiting)'));
+    await tester.tap(find.text('Assign table later (waiting)'));
     await tester.pumpAndSettle();
     expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
     await tester.tap(button);

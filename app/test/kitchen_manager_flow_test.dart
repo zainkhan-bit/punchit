@@ -94,7 +94,7 @@ void main() {
       await propagate();
       await expectLater(
         owner.updateKitchenStatus(id, 1, KitchenStatus.ready, actorId: 6), // O301
-        rule('Order #$id band ho chuka hai'),
+        rule('Order #$id is closed'),
       );
     });
   });
@@ -154,7 +154,7 @@ void main() {
       final pizza = (await owner.getCategories()).firstWhere((c) => c.name == 'Pizza');
       await expectLater(
         owner.deleteCategory(pizza.id),
-        rule('Is category mein 3 products hain. Pehle unhein delete ya move karo.'),
+        rule('This category has 3 products. Delete or move them first.'),
       );
     });
   });
@@ -205,10 +205,10 @@ void main() {
       await expectLater(
         owner.savePaymentMethod(
             PaymentMethod(id: cash.id, name: cash.name, taxPercent: cash.taxPercent, isActive: false)),
-        rule('Kam az kam 1 payment method active hona chahiye'),
+        rule('At least 1 payment method must be active'),
       );
       await expectLater(owner.deletePaymentMethod(cash.id),
-          rule('Kam az kam 1 payment method active hona chahiye'));
+          rule('At least 1 payment method must be active'));
     });
   });
 
@@ -238,11 +238,11 @@ void main() {
           Staff(id: s.id, employeeCode: s.employeeCode, name: s.name, role: s.role, isActive: false);
       await owner.saveStaff(off(manager));
       await expectLater(owner.saveStaff(off(boss)),
-          rule('Kam az kam 1 active Manager/Owner hona zaroori hai'));
+          rule('At least 1 active manager or owner is required'));
       await expectLater(
         owner.saveStaff(Staff(
             id: boss.id, employeeCode: boss.employeeCode, name: boss.name, role: StaffRoles.server)),
-        rule('Kam az kam 1 active Manager/Owner hona zaroori hai'),
+        rule('At least 1 active manager or owner is required'),
       );
       expect(await server.login('O301', '1234'), isNotNull);
     });
@@ -270,7 +270,7 @@ void main() {
       final table = (await owner.getTables(1)).firstWhere((x) => x.tableNumber == 2);
       expect(table.status, TableStatus.occupied);
       await expectLater(owner.deleteTable(table.id),
-          rule('Table 2 pe order chal raha hai, abhi delete nahi ho sakti'));
+          rule('Table 2 has an open order and cannot be deleted'));
     });
   });
 

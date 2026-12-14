@@ -16,8 +16,8 @@ Future<bool> confirmDelete(BuildContext context, String what) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text('$what delete karna hai?'),
-      content: const SingleChildScrollView(child: Text('Yeh wapas nahi aayega.')),
+      title: Text('Delete $what?'),
+      content: const SingleChildScrollView(child: Text('This cannot be undone.')),
       actions: [
         TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -153,26 +153,26 @@ class FormError extends StatelessWidget {
 
 class V {
   static String? req(String? v) =>
-      (v == null || v.trim().isEmpty) ? 'Zaroori hai' : null;
+      (v == null || v.trim().isEmpty) ? 'Required' : null;
 
   static String? price(String? v) {
     final d = double.tryParse((v ?? '').trim());
-    if (d == null) return 'Number likho';
-    if (d < 0) return 'Minus nahi ho sakta';
+    if (d == null) return 'Enter a number';
+    if (d < 0) return 'Cannot be negative';
     return null;
   }
 
   static String? percent(String? v) {
     final d = double.tryParse((v ?? '').trim());
-    if (d == null) return 'Number likho';
-    if (d < 0 || d > 100) return '0 se 100 ke beech';
+    if (d == null) return 'Enter a number';
+    if (d < 0 || d > 100) return 'Between 0 and 100';
     return null;
   }
 
   static String? Function(String?) intMin(int min) => (v) {
         final n = int.tryParse((v ?? '').trim());
-        if (n == null) return 'Poora number likho';
-        if (n < min) return 'Kam az kam $min';
+        if (n == null) return 'Enter a whole number';
+        if (n < min) return 'At least $min';
         return null;
       };
 

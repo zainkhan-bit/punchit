@@ -114,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Add 1 to order · Rs 100'));
     await tester.pumpAndSettle();
-    expect(find.text('Add-ons select karo'), findsOneWidget);
+    expect(find.text('Select Add-ons'), findsOneWidget);
 
     await tester.tap(find.text('Cheese +Rs 20'));
     await tester.pumpAndSettle();
@@ -122,7 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Onions'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('max 2'), findsOneWidget);
+    expect(find.textContaining(': select up to 2'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('No onion'),

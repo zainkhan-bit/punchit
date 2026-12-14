@@ -357,7 +357,7 @@ class _CollectPaymentScreenState extends State<CollectPaymentScreen> {
                           NoteBanner(
                             text: discount == null
                                 ? 'Enter a valid discount.'
-                                : 'Discount subtotal se zyada nahi ho sakta',
+                                : 'Discount cannot be more than the subtotal',
                             type: NoteType.error,
                           ),
                         ],

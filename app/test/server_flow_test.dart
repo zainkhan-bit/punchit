@@ -331,7 +331,7 @@ void main() {
       await quickAdd(t, 'Fries');
       await tap(t, find.textContaining('View order'));
       await tap(t, find.byTooltip('Remove item'));
-      expect(find.text('Cart khali hai. Wapas ja kar items add karo.'),
+      expect(find.text('The cart is empty. Go back and add items.'),
           findsOneWidget);
       final send = find.widgetWithText(FilledButton, 'Send to kitchen');
       expect(t.widget<FilledButton>(send).onPressed, isNull);
@@ -339,11 +339,11 @@ void main() {
           type: OrderType.takeaway,
           serverId: 1,
           items: []).then<Object?>((_) => null, onError: (Object e) => e));
-      expect('$error', contains('Kam az kam 1 item add karo'));
+      expect('$error', contains('Add at least 1 item'));
       await t.pumpWidget(const SizedBox());
     });
 
-    test('Cash total se kam ho to Roman Urdu error, order unpaid rehta hai',
+    test('Cash total se kam ho to error, order unpaid rehta hai',
         () async {
       final fries =
           (await server.getMenuItems()).firstWhere((i) => i.name == 'Fries');
@@ -357,7 +357,7 @@ void main() {
       await expectLater(
         server.payOrder(orderId: id, method: cash, amountReceived: 350),
         throwsA(predicate(
-            (e) => '$e'.contains('Received amount bill ke total se kam hai'))),
+            (e) => '$e'.contains('Amount received is less than the bill total'))),
       );
       final order = (await server.getOrders()).firstWhere((o) => o.id == id);
       expect(order.isActive, isTrue);
@@ -401,7 +401,7 @@ void main() {
 
       await tapText(t, 'Send to kitchen');
       expect(
-          find.textContaining('Table 1 already occupied hai'), findsOneWidget);
+          find.textContaining('Table 1 is already occupied'), findsOneWidget);
       expect(find.text('Review and retry'), findsNothing);
       final mine = (await t.runAsync(server.getOrders))!
           .where((o) => o.server.id == 1 && o.table?.id == 1 && o.isActive);
@@ -448,7 +448,7 @@ void main() {
           isActive: false)));
 
       await tap(t, find.widgetWithText(FilledButton, 'Record Card payment'));
-      expect(find.textContaining('Card abhi band hai'), findsOneWidget);
+      expect(find.textContaining('Card is turned off'), findsOneWidget);
       final order =
           (await t.runAsync(server.getOrders))!.firstWhere((o) => o.id == id);
       expect(order.isActive, isTrue);
@@ -467,7 +467,7 @@ void main() {
           items: [CartItem(item: fries, modifiers: [])], // stale copy, still "available"
         ),
         throwsA(isA<PosRuleException>().having(
-          (e) => e.message, 'message', 'Fries abhi available nahi',
+          (e) => e.message, 'message', 'Fries is not available right now',
         )),
       );
     });

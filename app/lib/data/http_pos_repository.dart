@@ -28,6 +28,22 @@ class HttpPosRepository implements PosRepository {
   @override
   String get sessionId => _fallbackEngine.sessionId;
 
+  // The REST API has no presence endpoint yet: this device's sign-in is tracked locally.
+  @override
+  ValueListenable<SyncIssue> get syncIssue => _fallbackEngine.syncIssue;
+
+  @override
+  Listenable get presenceChanges => _fallbackEngine.presenceChanges;
+
+  @override
+  Future<void> reportSignedIn(Staff staff) => _fallbackEngine.reportSignedIn(staff);
+
+  @override
+  Future<void> reportSignedOut() => _fallbackEngine.reportSignedOut();
+
+  @override
+  Future<List<SignedInSession>> getSignedInStaff() => _fallbackEngine.getSignedInStaff();
+
   // The REST API has no lock, assignment or table-order endpoints yet: the local rules engine runs them.
   @override
   Future<OrderLock> lockOrder(int orderId, {required int staffId}) =>

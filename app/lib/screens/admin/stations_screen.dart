@@ -72,7 +72,7 @@ class _StationsScreenState extends State<StationsScreen> {
       await context.read<PosRepository>().deleteStation(s.id);
       if (!mounted) return;
       showMessage(context,
-          '${s.name} delete ho gaya. Is ki categories ab sirf Cut Table pe jayengi.');
+          '${s.name} deleted. Its categories now go to the Cut Table only.');
       _load();
     } catch (e) {
       if (mounted) showMessage(context, errorText(e), error: true);

@@ -69,9 +69,9 @@ void main() {
     bothRepos('only a manager or owner can arrange tables', (repo) async {
       final ids = [for (final t in await repo.getTables(1)) t.id];
       await expectLater(repo.reorderTables(1, ids, actorId: server),
-          rule('Sirf manager ya owner tables ki tarteeb badal sakta hai'));
+          rule('Only a manager or owner can arrange tables'));
       await expectLater(repo.reorderTables(1, ids.skip(1).toList(), actorId: manager),
-          rule('Tables ki list purani hai. Screen refresh karo.'));
+          rule('The table list is out of date. Refresh the screen.'));
     });
   });
 
@@ -87,11 +87,11 @@ void main() {
       final cash = (await repo.getPaymentMethods()).first;
       await expectLater(
           repo.payOrder(orderId: id, method: cash, amountReceived: 5000),
-          rule('Pehle table assign karo'));
+          rule('Assign a table first'));
 
       final tables = await repo.getTables(1);
       await expectLater(repo.assignTable(id, tables.first.id, actorId: kitchen),
-          rule('Sirf server, manager ya owner table assign kar sakta hai'));
+          rule('Only a server, manager or owner can assign a table'));
 
       await repo.assignTable(id, tables.first.id, actorId: server);
       order = (await repo.getOrders()).firstWhere((o) => o.id == id);
@@ -112,7 +112,7 @@ void main() {
       final waiting = await repo.placeOrder(
           type: OrderType.dineIn, serverId: server, items: [await fries(repo)]);
       await expectLater(repo.assignTable(waiting, table.id, actorId: server),
-          rule('Table ${table.tableNumber} free nahi hai'));
+          rule('Table ${table.tableNumber} is not free'));
     });
   });
 
@@ -144,12 +144,12 @@ void main() {
       await phoneA.lockOrder(id, staffId: server);
 
       await expectLater(phoneB.lockOrder(id, staffId: 2),
-          rule('Order #$id kisi aur device pe khula hai (Ali)'));
+          rule('Order #$id is open on another device (Ali)'));
       await expectLater(phoneB.addItems(id, [await fries(phoneB)], actorId: 2),
-          rule('Order #$id kisi aur device pe khula hai (Ali)'));
+          rule('Order #$id is open on another device (Ali)'));
       final cash = (await phoneB.getPaymentMethods()).first;
       await expectLater(phoneB.payOrder(orderId: id, method: cash, amountReceived: 5000),
-          rule('Order #$id kisi aur device pe khula hai (Ali)'));
+          rule('Order #$id is open on another device (Ali)'));
 
       // The kitchen keeps working on a locked order.
       await phoneB.updateKitchenStatus(id, 1, KitchenStatus.preparing, actorId: kitchen);
@@ -172,14 +172,14 @@ void main() {
       now = now.add(MockPosRepository.lockDuration + const Duration(seconds: 1));
       await phoneB.lockOrder(id, staffId: 2);
       await expectLater(phoneA.addItems(id, [await fries(phoneA)], actorId: server),
-          rule('Order #$id kisi aur device pe khula hai (Hamza)'));
+          rule('Order #$id is open on another device (Hamza)'));
     });
 
     test('a manager can force unlock, a server cannot', () async {
       final id = await takeaway();
       await phoneA.lockOrder(id, staffId: server);
       await expectLater(phoneB.forceUnlockOrder(id, actorId: 2),
-          rule('Sirf manager ya owner unlock kar sakta hai'));
+          rule('Only a manager or owner can unlock'));
       await phoneB.forceUnlockOrder(id, actorId: manager);
       await phoneB.lockOrder(id, staffId: manager);
     });

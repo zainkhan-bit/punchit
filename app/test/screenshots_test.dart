@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:punchit_app/core/app_theme.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
+import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/screens/admin/admin_home_screen.dart';
 import 'package:punchit_app/screens/admin/daily_report_screen.dart';
 import 'package:punchit_app/screens/admin/monthly_report_screen.dart';
@@ -128,6 +129,7 @@ void main() {
   testWidgets('Manager screens', skip: skip, (t) async {
     setScreen(t, phoneSize);
     final repo = demo();
+    await repo.reportSignedIn(const Staff(id: 5, employeeCode: 'M201', name: 'Zain', role: StaffRoles.manager));
     await t.pumpWidget(adminScreen(repo, const AdminHomeScreen()));
     await shot(t, '12-admin');
     await t.pumpWidget(adminScreen(repo, const DailyReportScreen()));
