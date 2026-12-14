@@ -621,12 +621,13 @@ class _MenuItemCard extends StatelessWidget {
             ? item.modifierGroups.map((group) => group.name).join(' · ')
             : null;
 
+    final compact = isCompact(context);
     return InfoCard(
       onTap: item.isAvailable ? onTap : null,
-      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+      padding: compact ? const EdgeInsets.fromLTRB(10, 6, 6, 6) : const EdgeInsets.fromLTRB(12, 12, 8, 12),
       child: Row(
         children: [
-          ItemAvatar(item: item, width: 44, height: 44),
+          ItemAvatar(item: item, width: compact ? 36 : 44, height: compact ? 36 : 44),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -651,7 +652,7 @@ class _MenuItemCard extends StatelessWidget {
             label: 'Add ${item.name}',
             child: IconButton.filledTonal(
               style: IconButton.styleFrom(
-                minimumSize: const Size.square(AppDimensions.minTouchTarget),
+                minimumSize: Size.square(compact ? 40 : AppDimensions.minTouchTarget),
               ),
               tooltip: 'Add',
               onPressed: item.isAvailable ? onAdd : null,
