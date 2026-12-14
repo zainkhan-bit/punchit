@@ -3,6 +3,7 @@
 // Normal `flutter test` runs skip this file, because font rendering differs between machines.
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -48,6 +49,16 @@ Future<void> clearSearch(WidgetTester t) async {
 }
 
 MockPosRepository demo() => MockPosRepository(latency: Duration.zero);
+
+/// A workspace whose send is waiting on the network, to show the top banner.
+class _StuckRepo extends MockPosRepository {
+  _StuckRepo() : super(latency: Duration.zero);
+
+  final _issue = ValueNotifier(SyncIssue.stuck);
+
+  @override
+  ValueListenable<SyncIssue> get syncIssue => _issue;
+}
 
 Widget adminScreen(PosRepository repo, Widget screen) => asManager(Provider<PosRepository>.value(
       value: repo,
@@ -124,6 +135,13 @@ void main() {
     await t.pumpWidget(phone(demo()));
     await login(t, 'K101');
     await shot(t, '07-kitchen');
+  });
+
+  testWidgets('Network banner', skip: skip, (t) async {
+    setScreen(t, phoneSize);
+    await t.pumpWidget(phone(_StuckRepo()));
+    await login(t, 'S101');
+    await shot(t, '16-network-banner');
   });
 
   testWidgets('Manager screens', skip: skip, (t) async {
