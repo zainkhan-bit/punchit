@@ -41,7 +41,7 @@ PunchIt is a restaurant order-punching app for servers, kitchen staff, managers 
 
 FOR SERVERS
 • Dine-in with a table or takeaway with a customer name
-• Menu by category or search; crust, toppings and kitchen notes
+• Menu by category or search; sizes with their own prices (Small / Medium / Large), crust, toppings and kitchen notes
 • See the current order as you punch it
 • Add items to an open order; they reach the kitchen as an ADD-ON ticket
 • Cash with change, or card, then a receipt; the table is freed

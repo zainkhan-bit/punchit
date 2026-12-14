@@ -12,6 +12,8 @@ import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/providers/order_provider.dart';
 import 'package:punchit_app/widgets/ui_kit.dart';
 
+import 'sizes_helper.dart';
+
 Widget phone(PosRepository repo) => MultiProvider(
       key: UniqueKey(),
       providers: [
@@ -51,6 +53,19 @@ Future<void> quickAdd(WidgetTester t, String name) async {
       matching: find.byTooltip('Add'),
     ),
   );
+  await chooseSizeIfAsked(t);
+}
+
+/// Products with sizes open their options; pick the size older tests mean and add it.
+Future<void> chooseSizeIfAsked(WidgetTester t, {String? size}) async {
+  if (find.byKey(const ValueKey('size-picker')).evaluate().isEmpty) return;
+  final pills = find.descendant(of: find.byKey(const ValueKey('size-picker')), matching: find.byType(Pill));
+  final count = pills.evaluate().length;
+  final pick = size != null
+      ? find.descendant(of: find.byKey(const ValueKey('size-picker')), matching: find.textContaining(size))
+      : pills.at(count == 3 ? 1 : 0);
+  await tap(t, pick.first);
+  await tap(t, find.textContaining('to order ·'));
 }
 
 Future<void> ticketAction(WidgetTester t, int id, String action) async {
@@ -95,7 +110,8 @@ void main() {
     await tapText(t, 'Continue to menu');
 
     // Pizza: required crust + 2 toppings + comment.
-    await tapText(t, 'Chicken Tikka Pizza (M)');
+    await tapText(t, 'Chicken Tikka Pizza');
+    await tapText(t, 'Medium · Rs 1,450');
     await tapText(t, 'Stuffed Crust +Rs 300');
     await tapText(t, 'Olives +Rs 100');
     await tapText(t, 'Mushroom +Rs 150');
@@ -111,8 +127,8 @@ void main() {
     await tap(t, find.byTooltip('Increase quantity').last); // Fries -> 2
     await tap(t, find.byTooltip('Increase quantity').first); // Pizza -> 2
     await tap(t, find.byTooltip('Decrease quantity').first); // Pizza -> 1
-    expect(find.text('1 × Chicken Tikka Pizza (M)'), findsOneWidget);
-    expect(find.text('2 × Fries'), findsOneWidget);
+    expect(find.text('1 × Chicken Tikka Pizza (Medium)'), findsOneWidget);
+    expect(find.text('2 × Fries (Regular)'), findsOneWidget);
     const subtotal = 2000.0 + 2 * 350;
     expect(find.text(rs(subtotal)), findsWidgets);
     final settings = (await t.runAsync(server.getSettings))!;
@@ -133,7 +149,7 @@ void main() {
         .firstWhere(
             (o) => o.table?.tableNumber == 1 && o.hall?.name == 'Main Hall');
     expect(order.items.map((i) => '${i.quantity} ${i.item.name} ${i.note}'),
-        ['1 Chicken Tikka Pizza (M) Less spicy please', '2 Fries ']);
+        ['1 Chicken Tikka Pizza Less spicy please', '2 Fries ']);
     expect((await t.runAsync(() => server.getTables(1)))!.first.status,
         TableStatus.occupied);
 
@@ -354,7 +370,7 @@ void main() {
       final id = await server.placeOrder(
         type: OrderType.takeaway,
         serverId: 1,
-        items: [CartItem(item: fries, modifiers: [])],
+        items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])],
       );
       final cash = (await server.getPaymentMethods())
           .firstWhere((m) => m.name == 'Cash');
@@ -400,7 +416,7 @@ void main() {
             type: OrderType.dineIn,
             tableId: 1,
             serverId: 2,
-            items: [CartItem(item: fries, modifiers: [])],
+            items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])],
           ));
 
       await tapText(t, 'Send to kitchen');
@@ -424,7 +440,7 @@ void main() {
             type: OrderType.takeaway,
             serverId: 1,
             customerName: 'Card test',
-            items: [CartItem(item: fries, modifiers: [])],
+            items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])],
           )))!;
       await t.pumpWidget(phone(server));
       await login(t, 'S101');
@@ -468,7 +484,7 @@ void main() {
       await expectLater(
         server.placeOrder(
           type: OrderType.takeaway, serverId: 1,
-          items: [CartItem(item: fries, modifiers: [])], // stale copy, still "available"
+          items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])], // stale copy, still "available"
         ),
         throwsA(isA<PosRuleException>().having(
           (e) => e.message, 'message', 'Fries is not available right now',
@@ -503,7 +519,7 @@ void main() {
       final fries = (await server.getMenuItems()).firstWhere((i) => i.name == 'Fries');
       final id = await server.placeOrder(
         type: OrderType.takeaway, serverId: 1,
-        items: [CartItem(item: fries, modifiers: [])],
+        items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])],
       );
       final phone2 = FirestorePosRepository(db, allowDemoData: true);
       addTearDown(phone2.dispose);
@@ -513,19 +529,18 @@ void main() {
 
     test('Price badli ho to order nayi price aur nayi topping price pe bane', () async {
       final menu = await server.getMenuItems();
-      final pizza = menu.firstWhere((i) => i.name == 'Veggie Pizza (M)');
+      final pizza = menu.firstWhere((i) => i.name == 'Veggie Pizza');
       final crust = pizza.modifierGroups.firstWhere((g) => g.name == 'Crust').options.first;
       final cheese = pizza.modifierGroups
           .firstWhere((g) => g.name == 'Extra Toppings').options
           .firstWhere((o) => o.name == 'Extra Cheese');
-      final staleLine = CartItem(item: pizza, modifiers: [crust, cheese], quantity: 2);
+      final staleLine = CartItem(item: pizza, size: pizza.defaultSize, modifiers: [crust, cheese], quantity: 2);
       expect(staleLine.lineTotal, 2 * (1250 + 200));
 
       // Owner changes prices on another phone.
-      await server.saveMenuItem(MenuItem(
-        id: pizza.id, categoryId: pizza.categoryId, name: pizza.name, price: 1300,
-        modifierGroups: pizza.modifierGroups,
-      ));
+      await server.saveMenuItem(pizza.copyWith(sizes: [
+        for (final size in pizza.sizes) size.id == pizza.defaultSize!.id ? size.copyWith(price: 1300) : size,
+      ]));
       final toppings = (await server.getModifierGroups()).firstWhere((g) => g.name == 'Extra Toppings');
       await server.saveModifierGroup(ModifierGroup(
         id: toppings.id, name: toppings.name, minSelect: toppings.minSelect,
@@ -554,9 +569,9 @@ void main() {
       expect(find.text('View order · 1 item · Rs 350'), findsOneWidget);
 
       final fries = (await t.runAsync(server.getMenuItems))!.firstWhere((i) => i.name == 'Fries');
-      await t.runAsync(() => server.saveMenuItem(MenuItem(
-        id: fries.id, categoryId: fries.categoryId, name: fries.name, price: 400,
-      )));
+      await t.runAsync(() => server.saveMenuItem(fries.copyWith(sizes: [
+        for (final size in fries.sizes) size.name == 'Regular' ? size.copyWith(price: 400) : size,
+      ])));
 
       await tap(t, find.textContaining('View order'));
       expect(find.text('Rs 400'), findsWidgets);
