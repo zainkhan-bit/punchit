@@ -94,9 +94,22 @@ class OrderProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Adds a line; the same product, size, options and note joins the line already there.
   void addToCart(CartItem item) {
-    cart.add(item);
+    final same = cart.where((c) => isSameLine(c, item)).firstOrNull;
+    if (same != null) {
+      same.quantity += item.quantity;
+    } else {
+      cart.add(item);
+    }
     notifyListeners();
+  }
+
+  static bool isSameLine(CartItem a, CartItem b) {
+    if (a.item.id != b.item.id || a.size?.id != b.size?.id || a.note != b.note) return false;
+    final ma = a.modifiers.map((m) => m.id).toSet();
+    final mb = b.modifiers.map((m) => m.id).toSet();
+    return ma.length == mb.length && ma.containsAll(mb);
   }
 
   void updateCartItem(int index, CartItem updated) {
@@ -113,8 +126,10 @@ class OrderProvider extends ChangeNotifier {
       final item = byId[line.item.id];
       if (item == null) continue;
       final options = {for (final g in item.modifierGroups) for (final o in g.options) o.id: o};
+      final size = line.size == null ? null : item.sizes.where((s) => s.id == line.size!.id).firstOrNull ?? line.size;
       final updated = CartItem(
         item: item,
+        size: size,
         modifiers: [for (final m in line.modifiers) options[m.id] ?? m],
         quantity: line.quantity,
         note: line.note,

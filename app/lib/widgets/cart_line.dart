@@ -49,7 +49,7 @@ class CartLine extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${item.quantity} × ${item.item.name}', style: theme.textTheme.titleMedium),
+            Text('${item.quantity} × ${item.title}', style: theme.textTheme.titleMedium),
             if (item.modifiers.isNotEmpty)
               Text(
                 item.modifiers.map((modifier) => modifier.price > 0

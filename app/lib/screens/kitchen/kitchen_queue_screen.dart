@@ -355,7 +355,7 @@ class _TicketCard extends StatelessWidget {
           for (final line in order.linesOf(ticket.batch)) ...[
             const Divider(height: 20),
             Text(
-              '${line.isVoided ? 'VOID · ' : ''}${line.quantity} × ${line.item.name}',
+              '${line.isVoided ? 'VOID · ' : ''}${line.quantity} × ${line.title}',
               style: theme.textTheme.titleSmall?.copyWith(
                 color: line.isVoided ? scheme.error : null,
                 decoration: line.isVoided ? TextDecoration.lineThrough : null,

@@ -11,6 +11,8 @@ import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/main.dart';
 import 'package:punchit_app/models/models.dart';
 
+import 'sizes_helper.dart';
+
 Future<void> settle() => Future<void>.delayed(const Duration(milliseconds: 20));
 
 void main() {
@@ -33,7 +35,7 @@ void main() {
 
   Future<CartItem> fries(FirestorePosRepository repo) async {
     final item = (await repo.getMenuItems()).firstWhere((i) => i.name == 'Fries');
-    return CartItem(item: item, modifiers: []);
+    return CartItem(item: item, size: item.defaultSize, modifiers: []);
   }
 
   test('Pehli dafa demo data Firestore mein chala jata hai', () async {

@@ -10,7 +10,7 @@
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Cloud_Firestore-live_sync-FFCA28?logo=firebase&logoColor=black)
 ![Android](https://img.shields.io/badge/Android-phone_%26_tablet-3DDC84?logo=android&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-334_passing-047857)
+![Tests](https://img.shields.io/badge/tests-351_passing-047857)
 ![Version](https://img.shields.io/badge/version-2.0-047857)
 
 [SaaS](#punchit-as-a-saas) · [Features](#main-features) · [Screenshots](#screenshots) · [Install](#install-the-app-android) · [Demo accounts](#demo-accounts) · [Run from source](#run-from-source) · [Tests](#tests) · [Team](#team-and-contributions)
@@ -37,6 +37,7 @@ Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees 
 | --- | --- |
 | 🏢 **Many restaurants, one app** | Each restaurant signs up, gets approved and works on its own isolated data |
 | ⚡ **Live on every phone** | Cloud Firestore sync — an order sent on one phone appears in the kitchen at once |
+| 🍕 **Sizes with their own price** | Small / Medium / Large pizza, Regular / Large fries; the server must pick one |
 | 🧾 **Kitchen tickets (KOT)** | Every send, add-on, void and cancel reaches the kitchen as its own ticket |
 | 🔒 **No double work** | An order open on one phone is locked on the others; two phones cannot take the same table |
 | 🪑 **Tables full? Still take the order** | Send it as *Table waiting* and assign a table when one frees up |
@@ -44,7 +45,11 @@ Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees 
 | 📶 **Network alerts** | A banner on top of every screen when the internet drops or an order is stuck sending |
 | 📊 **Reports** | Daily and monthly sales, top items, sales by server, voids and cancellations |
 
-## What's new in v2.0 — PunchIt as a SaaS
+## What's new
+
+**v2.1 — sizes:** products can be sold in sizes, each with its own price (Pizza Small / Medium / Large, Fries Regular / Large). The menu shows *from Rs …*, the server must pick a size, and the size shows on the cart, kitchen ticket, receipt and reports. Managers turn it on per product: **Sold in sizes**.
+
+### v2.0 — PunchIt as a SaaS
 
 - **Restaurant owners sign up with their e-mail** and register their restaurant; it waits for approval
 - **Platform panel** for the app owner: approve or reject, suspend, reactivate, extend access, change plan, private notes, history
@@ -113,7 +118,7 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 - Login with employee ID and 4-digit PIN; each role sees only its own screens
 - Dine-in (pick a free table) or takeaway (customer name)
 - **All tables full?** Send the order anyway as *Table waiting* and assign a table when one frees up
-- Menu by category or search; required crust, optional toppings, kitchen note
+- Menu by category or search; sizes with their own price (e.g. pizza Small / Medium / Large), required crust, optional toppings, kitchen note
 - Live *Current order* panel shows every item with its options while you punch
 - Review with Cash and Card totals (separate tax per method)
 - Add items to an open order — they reach the kitchen as a separate **ADD-ON** ticket
@@ -129,7 +134,7 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 - Void an item (whole or part quantity) or cancel an order with a manager/owner ID, PIN and reason
 - **Order lock:** an order open on one phone is read-only on the others; a manager can force unlock
 - **Signed in now:** the manager home lists who is signed in on which device, with role, code and last activity
-- Products, categories, topping groups, kitchen stations
+- Products (one price or sizes with their own prices), categories, topping groups, kitchen stations
 - Halls and tables, with **drag-to-arrange** table order
 - Staff with roles and PINs; tax and payment methods; restaurant settings
 - **Daily report** and **monthly report** (sales, average bill, tax, sales by day, top items, sales by server, voids, cancellations)
@@ -148,8 +153,8 @@ On a busy floor, orders written on paper or shouted to the kitchen get lost, add
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/01-login.png" width="230" alt="Login"> | <img src="docs/screenshots/02-order-type.png" width="230" alt="Server home"> | <img src="docs/screenshots/03-tables.png" width="230" alt="Choose table (or send as waiting)"> |
 | Login | Server home | Choose table (or send as waiting) |
-| <img src="docs/screenshots/04-menu.png" width="230" alt="Menu with live current order"> | <img src="docs/screenshots/05-item-options.png" width="230" alt="Crust, toppings, notes"> | <img src="docs/screenshots/06-review.png" width="230" alt="Review with Cash / Card totals"> |
-| Menu with live current order | Crust, toppings, notes | Review with Cash / Card totals |
+| <img src="docs/screenshots/04-menu.png" width="230" alt="Menu with live current order"> | <img src="docs/screenshots/05-item-options.png" width="230" alt="Size, crust, toppings, notes"> | <img src="docs/screenshots/06-review.png" width="230" alt="Review with Cash / Card totals"> |
+| Menu with live current order | Size, crust, toppings, notes | Review with Cash / Card totals |
 | <img src="docs/screenshots/07-kitchen.png" width="230" alt="Kitchen queue"> | <img src="docs/screenshots/08-order-detail.png" width="230" alt="Order detail: KOTs, void, add items"> | <img src="docs/screenshots/09-approval.png" width="230" alt="Manager approval for a void"> |
 | Kitchen queue | Order detail: KOTs, void, add items | Manager approval for a void |
 | <img src="docs/screenshots/10-payment.png" width="230" alt="Collect payment"> | <img src="docs/screenshots/11-receipt.png" width="230" alt="Receipt"> | <img src="docs/screenshots/12-admin.png" width="230" alt="Manager home with *Signed in now*"> |
@@ -278,7 +283,7 @@ flutter analyze
 flutter test
 ```
 
-334 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository (validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner), the SaaS flows (sign-up, approval, plans and access dates, suspension, device linking and limits, restaurants never sharing data) and every screen in portrait and landscape without overflow.
+351 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository (validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner), the SaaS flows (sign-up, approval, plans and access dates, suspension, device linking and limits, restaurants never sharing data) and every screen in portrait and landscape without overflow.
 
 Security rules run in the Firebase emulator (needs Node.js and Java):
 

@@ -6,6 +6,8 @@ import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/data/pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 
+import 'sizes_helper.dart';
+
 Matcher rule(String message) =>
     throwsA(isA<PosRuleException>().having((e) => e.message, 'message', message));
 
@@ -14,7 +16,7 @@ const server = 1, kitchen = 4, manager = 5;
 
 Future<CartItem> fries(PosRepository repo) async {
   final item = (await repo.getMenuItems()).firstWhere((i) => i.name == 'Fries');
-  return CartItem(item: item, modifiers: []);
+  return CartItem(item: item, size: item.defaultSize, modifiers: []);
 }
 
 /// Runs [body] on the local repository and on a Firestore one, both without sample orders.

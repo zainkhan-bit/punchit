@@ -11,6 +11,8 @@ import 'package:punchit_app/widgets/ui_kit.dart';
 
 import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText, ticketAction;
 
+import 'sizes_helper.dart';
+
 // Writes reach the other phone through a Firestore snapshot.
 Future<void> propagate() => Future<void>.delayed(const Duration(milliseconds: 50));
 
@@ -43,7 +45,7 @@ void main() {
         type: OrderType.takeaway,
         serverId: 1,
         customerName: customer,
-        items: [CartItem(item: await menuItem(repo, item), modifiers: [])],
+        items: [await (() async { final m = await menuItem(repo, item); return CartItem(item: m, size: m.defaultSize, modifiers: []); })()],
       );
 
   void bigPhone(WidgetTester t) {
@@ -301,7 +303,7 @@ void main() {
       await tapText(t, 'Reports');
       expect(find.text(rs(sum(paid))), findsWidgets);
       expect(find.text('${paid.length}'), findsWidgets);
-      expect(find.text('Cash · ${cashOrders.length} orders'), findsOneWidget);
+      expect(find.text('Cash · ${cashOrders.length} order${cashOrders.length == 1 ? '' : 's'}'), findsOneWidget);
       expect(find.text(rs(sum(cashOrders))), findsWidgets);
       expect(find.text('Card · 1 order'), findsOneWidget);
       expect(find.text(rs(sum(cardOrders))), findsWidgets);

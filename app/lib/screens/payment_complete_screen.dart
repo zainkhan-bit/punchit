@@ -89,7 +89,7 @@ class PaymentCompleteScreen extends StatelessWidget {
                           ),
                         const Divider(),
                         for (final line in order.liveItems)
-                          AmountRow('${line.quantity} × ${line.item.name}', rs(line.lineTotal)),
+                          AmountRow('${line.quantity} × ${line.title}', rs(line.lineTotal)),
                         AmountRow('Subtotal', rs(order.subtotal)),
                         if (order.discount > 0) AmountRow('Discount', '- ${rs(order.discount)}'),
                         if (order.serviceCharge > 0)

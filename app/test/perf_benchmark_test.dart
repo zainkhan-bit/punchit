@@ -12,6 +12,8 @@ import 'package:punchit_app/models/models.dart';
 
 import 'server_flow_test.dart' show login, phone, tapText;
 
+import 'sizes_helper.dart';
+
 /// Demo workspace JSON with [n] orders (copies of the demo orders with new ids).
 String workspaceWith(int n) {
   final json = jsonDecode(MockPosRepository(latency: Duration.zero).exportJson()) as Map<String, dynamic>;
@@ -55,7 +57,7 @@ void main() {
       final fries = (await fs.getMenuItems()).firstWhere((i) => i.name == 'Fries');
       final place = Stopwatch()..start();
       final id = await fs.placeOrder(
-          type: OrderType.takeaway, serverId: 1, items: [CartItem(item: fries, modifiers: [])]);
+          type: OrderType.takeaway, serverId: 1, items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])]);
       place.stop();
       final status = Stopwatch()..start();
       await fs.updateKitchenStatus(id, 1, KitchenStatus.preparing, actorId: 4);

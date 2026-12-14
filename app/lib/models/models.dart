@@ -181,6 +181,42 @@ class ModifierOption {
   };
 }
 
+/// One size of a product with its own full price, e.g. Pizza Small / Medium / Large.
+class ItemSize {
+  final int id;
+  final String name;
+  final double price;
+  final bool isAvailable;
+
+  const ItemSize({
+    required this.id,
+    required this.name,
+    required this.price,
+    this.isAvailable = true,
+  });
+
+  ItemSize copyWith({int? id, String? name, double? price, bool? isAvailable}) => ItemSize(
+        id: id ?? this.id,
+        name: name ?? this.name,
+        price: price ?? this.price,
+        isAvailable: isAvailable ?? this.isAvailable,
+      );
+
+  factory ItemSize.fromJson(Map<String, dynamic> j) => ItemSize(
+        id: j['id'],
+        name: j['name'],
+        price: _toDouble(j['price']),
+        isAvailable: j['is_available'] == null ? true : _toBool(j['is_available']),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'price': price,
+        'is_available': isAvailable,
+      };
+}
+
 class ModifierGroup {
   final int id;
   final String name;
@@ -229,6 +265,9 @@ class MenuItem {
   final bool isAvailable;
   final List<ModifierGroup> modifierGroups;
 
+  /// Sizes with their own prices. Empty: the product has one size at [price].
+  final List<ItemSize> sizes;
+
   const MenuItem({
     required this.id,
     required this.categoryId,
@@ -237,19 +276,46 @@ class MenuItem {
     this.stationId,
     this.isAvailable = true,
     this.modifierGroups = const [],
+    this.sizes = const [],
   });
 
-  bool get hasOptions => modifierGroups.isNotEmpty;
+  bool get hasSizes => sizes.isNotEmpty;
 
-  MenuItem withGroups(List<ModifierGroup> groups) => MenuItem(
-    id: id,
-    categoryId: categoryId,
-    name: name,
-    price: price,
-    stationId: stationId,
-    isAvailable: isAvailable,
-    modifierGroups: groups,
-  );
+  List<ItemSize> get availableSizes => sizes.where((s) => s.isAvailable).toList();
+
+  /// Options open before adding: a size to choose or option groups.
+  bool get hasOptions => modifierGroups.isNotEmpty || hasSizes;
+
+  /// The lowest price a customer can pay, for "from Rs …" on the menu.
+  double get startingPrice {
+    final live = availableSizes;
+    if (live.isEmpty) return hasSizes ? sizes.map((s) => s.price).reduce((a, b) => a < b ? a : b) : price;
+    return live.map((s) => s.price).reduce((a, b) => a < b ? a : b);
+  }
+
+  MenuItem copyWith({
+    int? id,
+    int? categoryId,
+    String? name,
+    double? price,
+    int? stationId,
+    bool clearStation = false,
+    bool? isAvailable,
+    List<ModifierGroup>? modifierGroups,
+    List<ItemSize>? sizes,
+  }) =>
+      MenuItem(
+        id: id ?? this.id,
+        categoryId: categoryId ?? this.categoryId,
+        name: name ?? this.name,
+        price: price ?? this.price,
+        stationId: clearStation ? null : (stationId ?? this.stationId),
+        isAvailable: isAvailable ?? this.isAvailable,
+        modifierGroups: modifierGroups ?? this.modifierGroups,
+        sizes: sizes ?? this.sizes,
+      );
+
+  MenuItem withGroups(List<ModifierGroup> groups) => copyWith(modifierGroups: groups);
 
   factory MenuItem.fromJson(Map<String, dynamic> j) => MenuItem(
     id: j['id'],
@@ -261,6 +327,7 @@ class MenuItem {
     modifierGroups: ((j['modifier_groups'] ?? []) as List)
         .map((g) => ModifierGroup.fromJson(g))
         .toList(),
+    sizes: [for (final s in (j['sizes'] ?? const []) as List) ItemSize.fromJson(s)],
   );
 
   Map<String, dynamic> toJson() => {
@@ -271,6 +338,7 @@ class MenuItem {
     'station_id': stationId,
     'is_available': isAvailable,
     'modifier_group_ids': modifierGroups.map((g) => g.id).toList(),
+    if (sizes.isNotEmpty) 'sizes': sizes.map((s) => s.toJson()).toList(),
   };
 }
 
@@ -439,6 +507,9 @@ class Approval {
 
 class CartItem {
   final MenuItem item;
+
+  /// The chosen size, for products with sizes.
+  final ItemSize? size;
   final List<ModifierOption> modifiers;
   int quantity;
   String note;
@@ -450,6 +521,7 @@ class CartItem {
 
   CartItem({
     required this.item,
+    this.size,
     required this.modifiers,
     this.quantity = 1,
     this.note = '',
@@ -460,13 +532,19 @@ class CartItem {
 
   bool get isVoided => voided != null;
 
+  /// The product name with its size, e.g. "Fajita Pizza (Large)".
+  String get title => size == null ? item.name : '${item.name} (${size!.name})';
+
+  double get basePrice => size?.price ?? item.price;
+
   double get unitTotal =>
-      item.price + modifiers.fold(0.0, (sum, m) => sum + m.price);
+      basePrice + modifiers.fold(0.0, (sum, m) => sum + m.price);
 
   double get lineTotal => unitTotal * quantity;
 
   Map<String, dynamic> toJson() => {
     'menu_item_id': item.id,
+    if (size != null) 'size_id': size!.id,
     'quantity': quantity,
     'note': note.isEmpty ? null : note,
     'modifier_option_ids': modifiers.map((m) => m.id).toList(),

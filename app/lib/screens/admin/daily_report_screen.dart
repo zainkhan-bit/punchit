@@ -264,7 +264,7 @@ class _VoidsAndCancels extends StatelessWidget {
         AmountRow('Voided items · $qty', rs(voided.fold(0.0, (sum, v) => sum + v.line.lineTotal))),
         AmountRow('Cancelled orders', '${cancelled.length}'),
         for (final v in voided)
-          entry('${v.line.quantity} × ${v.line.item.name} · #${v.order.id}', v.line.voided!),
+          entry('${v.line.quantity} × ${v.line.title} · #${v.order.id}', v.line.voided!),
         for (final order in cancelled) entry('Order #${order.id} cancelled', order.cancelled!),
       ],
     );

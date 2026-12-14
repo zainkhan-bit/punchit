@@ -200,7 +200,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
   Future<void> _void(PlacedOrder order, CartItem line) async {
     final ok = await showApprovalDialog(
       context,
-      title: 'Void ${line.item.name}',
+      title: 'Void ${line.title}',
       actionLabel: 'Void',
       maxQuantity: line.quantity,
       onApprove: (approverId, reason, quantity) => _repository.voidItem(
@@ -211,7 +211,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         quantity: quantity,
       ),
     );
-    if (ok && mounted) setState(() => _done = '${line.item.name} voided.');
+    if (ok && mounted) setState(() => _done = '${line.title} voided.');
   }
 
   Future<void> _cancel(PlacedOrder order) async {
@@ -414,7 +414,7 @@ class _SentLine extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '${line.quantity} × ${line.item.name}',
+                '${line.quantity} × ${line.title}',
                 style: theme.textTheme.titleSmall?.copyWith(decoration: strike),
               ),
             ),
