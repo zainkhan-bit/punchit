@@ -97,8 +97,11 @@ void main() {
 
     await tapText(t, 'T01 · Available');
     await tapText(t, 'Continue to menu');
-    await tapText(t, 'Chicken Tikka Pizza (M)');
+    await tapText(t, 'Chicken Tikka Pizza');
+    await tapText(t, 'Medium · Rs 1,450');
     await tapText(t, 'Stuffed Crust +Rs 300');
+    await t.drag(find.byType(ListView).last, const Offset(0, 2000));
+    await t.pumpAndSettle();
     await shot(t, '05-item-options');
 
     await tap(t, find.textContaining('Add 1 to order'));

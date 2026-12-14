@@ -18,6 +18,8 @@ import 'package:punchit_app/widgets/ui_kit.dart';
 import 'as_manager.dart';
 import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText;
 
+import 'sizes_helper.dart';
+
 /// Demo workspace JSON in the format saved before KOT batches existed.
 String oldFormatJson() {
   final json = jsonDecode(MockPosRepository(latency: Duration.zero).exportJson()) as Map<String, dynamic>;
@@ -65,7 +67,7 @@ Future<PlacedOrder> orderOf(PosRepository repo, int id) async =>
 
 Future<CartItem> line(PosRepository repo, String name, {int qty = 1}) async {
   final item = (await repo.getMenuItems()).firstWhere((i) => i.name == name);
-  return CartItem(item: item, modifiers: [], quantity: qty);
+  return CartItem(item: item, size: item.defaultSize, modifiers: [], quantity: qty);
 }
 
 void main() {
@@ -191,7 +193,7 @@ void main() {
       await t.pumpWidget(phone(kitchen));
       await login(t, 'K101');
       final addOn = card('ADD-ON #2 · Table 2');
-      expect(find.descendant(of: addOn, matching: find.text('1 × Fries')), findsOneWidget);
+      expect(find.descendant(of: addOn, matching: find.text('1 × Fries (Regular)')), findsOneWidget);
       expect(find.descendant(of: addOn, matching: find.textContaining('Pizza')), findsNothing);
       expect(find.descendant(of: addOn, matching: find.textContaining('Ali')), findsOneWidget);
       await t.pumpWidget(const SizedBox());
@@ -291,7 +293,7 @@ void main() {
       await tap(t, find.byTooltip('Less'));
       expect(find.text('1 of 2'), findsOneWidget);
       await tap(t, find.widgetWithText(FilledButton, 'Void'));
-      expect(find.text('Soft Drink voided.'), findsOneWidget);
+      expect(find.text('Soft Drink (Regular) voided.'), findsOneWidget);
       expect(find.text('Rs 1,600'), findsOneWidget);
       expect(find.textContaining('VOID · Customer ne cancel kiya · Zain'), findsOneWidget);
       expect(loggedIn(t)?.employeeCode, 'S101');
@@ -299,8 +301,8 @@ void main() {
       await t.pumpWidget(phone(repo));
       await login(t, 'K101');
       await tapText(t, 'Ready');
-      expect(find.text('VOID · 1 × Soft Drink'), findsOneWidget);
-      expect(find.text('1 × Soft Drink'), findsOneWidget);
+      expect(find.text('VOID · 1 × Soft Drink (Regular)'), findsOneWidget);
+      expect(find.text('1 × Soft Drink (Regular)'), findsOneWidget);
     });
 
     testWidgets('Receipt pe voided line nahi dikhti', (t) async {
@@ -310,13 +312,13 @@ void main() {
       await t.pumpWidget(phone(repo));
       await login(t, 'S101');
       await tap(t, find.textContaining('#998'));
-      expect(find.text('2 × Soft Drink'), findsOneWidget); // detail still shows it
+      expect(find.text('2 × Soft Drink (Regular)'), findsOneWidget); // detail still shows it
       await tapText(t, 'Collect payment');
       await t.enterText(find.byKey(const ValueKey('cash-received')), '5000');
       await t.pumpAndSettle();
       await tap(t, find.widgetWithText(FilledButton, 'Confirm cash payment'));
       expect(find.text('Payment successful'), findsOneWidget);
-      expect(find.text('1 × Chicken Tikka Pizza (M)'), findsOneWidget);
+      expect(find.text('1 × Chicken Tikka Pizza (Medium)'), findsOneWidget);
       expect(find.textContaining('Soft Drink'), findsNothing);
     });
 
@@ -415,7 +417,7 @@ void main() {
       expect(find.text('Voided items · 1'), findsOneWidget);
       expect(find.text('Rs 150'), findsOneWidget);
       expect(find.text('Cancelled orders'), findsOneWidget);
-      expect(find.text('1 × Soft Drink · #998'), findsOneWidget);
+      expect(find.text('1 × Soft Drink (Regular) · #998'), findsOneWidget);
       expect(find.text('Late · approved by Zain'), findsOneWidget);
       expect(find.text('Order #999 cancelled'), findsOneWidget);
       expect(find.text('Customer chala gaya · approved by Owner'), findsOneWidget);
@@ -432,7 +434,8 @@ void main() {
 
     Future<void> pizzaAndFries(WidgetTester t) async {
       await tapText(t, 'Takeaway');
-      await tapText(t, 'Chicken Tikka Pizza (M)');
+      await tapText(t, 'Chicken Tikka Pizza');
+      await tapText(t, 'Medium · Rs 1,450');
       await tapText(t, 'Stuffed Crust +Rs 300');
       await tapText(t, 'Olives +Rs 100');
       await t.enterText(find.widgetWithText(TextField, 'Kitchen note'), 'Less spicy');
@@ -447,21 +450,21 @@ void main() {
       await pizzaAndFries(t);
 
       expect(find.text('2 items · Rs 2,200'), findsOneWidget);
-      expect(find.text('1 × Fries'), findsNothing); // collapsed
+      expect(find.text('1 × Fries (Regular)'), findsNothing); // collapsed
       await tapText(t, 'Current order');
-      expect(find.text('1 × Chicken Tikka Pizza (M)'), findsOneWidget);
+      expect(find.text('1 × Chicken Tikka Pizza (Medium)'), findsOneWidget);
       expect(find.text('Stuffed Crust (+Rs 300) · Olives (+Rs 100)'), findsOneWidget);
       expect(find.text('Less spicy'), findsOneWidget);
-      expect(find.text('1 × Fries'), findsOneWidget);
+      expect(find.text('1 × Fries (Regular)'), findsOneWidget);
 
       await tap(t, find.byTooltip('Increase quantity').last);
-      expect(find.text('2 × Fries'), findsOneWidget);
+      expect(find.text('2 × Fries (Regular)'), findsOneWidget);
       expect(find.text('3 items · Rs 2,550'), findsOneWidget);
       await tap(t, find.byTooltip('Remove item').last);
-      expect(find.textContaining('× Fries'), findsNothing);
+      expect(find.textContaining('× Fries (Regular)'), findsNothing);
       expect(find.text('1 item · Rs 1,850'), findsOneWidget);
 
-      await tapText(t, '1 × Chicken Tikka Pizza (M)');
+      await tapText(t, '1 × Chicken Tikka Pizza (Medium)');
       expect(find.text('Edit item'), findsOneWidget);
       await tapText(t, 'Thin Crust');
       await tap(t, find.textContaining('Update ·'));
@@ -494,14 +497,14 @@ void main() {
       size(t, 1000, 800);
       final repo = MockPosRepository(latency: Duration.zero);
       final menu = (await t.runAsync(repo.getMenuItems))!;
-      final pizza = menu.firstWhere((i) => i.name == 'Chicken Tikka Pizza (M)');
+      final pizza = menu.firstWhere((i) => i.name == 'Chicken Tikka Pizza');
       final options = {for (final g in pizza.modifierGroups) for (final o in g.options) o.name: o};
       final session = OrderProvider()
         ..login(const Staff(id: 1, employeeCode: 'S101', name: 'Ali', role: StaffRoles.server))
         ..startOrder(OrderType.takeaway)
         ..addToCart(CartItem(
-            item: pizza, modifiers: [options['Stuffed Crust']!, options['Olives']!], note: 'Less spicy'))
-        ..addToCart(CartItem(item: menu.firstWhere((i) => i.name == 'Fries'), modifiers: []));
+            item: pizza, size: pizza.defaultSize, modifiers: [options['Stuffed Crust']!, options['Olives']!], note: 'Less spicy'))
+        ..addToCart(CartItem(item: menu.firstWhere((i) => i.name == 'Fries'), size: menu.firstWhere((i) => i.name == 'Fries').defaultSize, modifiers: []));
       await t.pumpWidget(MultiProvider(
         providers: [
           Provider<PosRepository>.value(value: repo),
@@ -513,11 +516,11 @@ void main() {
       expect(find.text('Current order'), findsOneWidget);
       expect(find.text('Stuffed Crust (+Rs 300) · Olives (+Rs 100)'), findsOneWidget);
       expect(find.text('Less spicy'), findsOneWidget);
-      expect(find.text('1 × Fries'), findsOneWidget);
+      expect(find.text('1 × Fries (Regular)'), findsOneWidget);
       expect(find.text('2 items · Rs 2,200'), findsOneWidget);
       await t.tap(find.byTooltip('Increase quantity').last);
       await t.pumpAndSettle();
-      expect(find.text('2 × Fries'), findsOneWidget);
+      expect(find.text('2 × Fries (Regular)'), findsOneWidget);
       expect(t.takeException(), isNull);
     });
   });

@@ -95,15 +95,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
 
   Future<void> _toggleAvailable(MenuItem item, bool value) async {
     try {
-      await context.read<PosRepository>().saveMenuItem(MenuItem(
-            id: item.id,
-            categoryId: item.categoryId,
-            name: item.name,
-            price: item.price,
-            stationId: item.stationId,
-            isAvailable: value,
-            modifierGroups: item.modifierGroups,
-          ));
+      await context.read<PosRepository>().saveMenuItem(item.copyWith(isAvailable: value));
       if (!mounted) return;
       setState(() => _banner = '${item.name} is now ${value ? 'available' : 'unavailable'}.');
       _load();
@@ -283,7 +275,8 @@ class _ProductCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '$category · ${rs(item.price)} · ${item.isAvailable ? 'Available' : 'Unavailable'}',
+                  '$category · ${item.hasSizes ? item.sizes.map((s) => '${s.name} ${rs(s.price)}').join(' / ') : rs(item.price)}'
+                  ' · ${item.isAvailable ? 'Available' : 'Unavailable'}',
                   style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
                 if (groups.isNotEmpty)

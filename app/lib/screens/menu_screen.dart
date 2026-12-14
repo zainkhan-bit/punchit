@@ -110,13 +110,14 @@ class _MenuScreenState extends State<MenuScreen> {
 
   void _quickAdd(MenuItem item) {
     if (!item.isAvailable) return _notAvailable(item);
-    if (item.modifierGroups.any((g) => g.minSelect > 0)) {
+    // A size or a required option has to be chosen first.
+    if (item.hasSizes || item.modifierGroups.any((g) => g.minSelect > 0)) {
       _openOptions(item);
       return;
     }
     final order = context.read<OrderProvider>();
     final i = order.cart.indexWhere(
-            (c) => c.item.id == item.id && c.modifiers.isEmpty && c.note.isEmpty);
+            (c) => c.item.id == item.id && c.size == null && c.modifiers.isEmpty && c.note.isEmpty);
     if (i == -1) {
       order.addToCart(CartItem(item: item, modifiers: []));
     } else {
@@ -537,7 +538,7 @@ class _CartPanel extends StatelessWidget {
         if (recalled != null) ...[
           Text('Already sent', style: theme.textTheme.labelLarge),
           for (final line in recalled.liveItems)
-            AmountRow('${line.quantity} × ${line.item.name}', rs(line.lineTotal)),
+            AmountRow('${line.quantity} × ${line.title}', rs(line.lineTotal)),
           const Divider(),
           Text('New items', style: theme.textTheme.labelLarge),
           const SizedBox(height: 8),
@@ -618,7 +619,10 @@ class _MenuItemCard extends StatelessWidget {
     final details = !item.isAvailable
         ? 'Unavailable'
         : item.hasOptions
-            ? item.modifierGroups.map((group) => group.name).join(' · ')
+            ? [
+                if (item.hasSizes) item.availableSizes.map((s) => s.name).join(' / '),
+                ...item.modifierGroups.map((group) => group.name),
+              ].join(' · ')
             : null;
 
     return InfoCard(
@@ -633,7 +637,8 @@ class _MenuItemCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(item.name, style: theme.textTheme.titleSmall),
-                Text(rs(item.price), style: TextStyle(color: scheme.onSurfaceVariant)),
+                Text(item.hasSizes ? 'from ${rs(item.startingPrice)}' : rs(item.price),
+                    style: TextStyle(color: scheme.onSurfaceVariant)),
                 if (details != null)
                   Text(
                     details,

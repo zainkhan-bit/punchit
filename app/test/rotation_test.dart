@@ -21,7 +21,9 @@ import 'package:punchit_app/screens/admin/tax_settings_screen.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 
 import 'as_manager.dart';
-import 'server_flow_test.dart' show login, phone, quickAdd, tap, tapText;
+import 'server_flow_test.dart' show chooseSizeIfAsked, login, phone, quickAdd, tap, tapText;
+
+import 'sizes_helper.dart';
 
 const portrait = Size(360, 800);
 const landscape = Size(800, 360);
@@ -48,12 +50,13 @@ void main() {
     expect(t.getTopLeft(find.text('Starters')).dx,
         lessThan(t.getTopLeft(find.text('Search menu')).dx));
     await tapText(t, 'Starters');
-    expect(find.text('Chicken Tikka Pizza (M)'), findsNothing);
+    expect(find.text('Chicken Tikka Pizza'), findsNothing);
     final addFries = find.descendant(
       of: find.widgetWithText(InfoCard, 'Fries'),
       matching: find.byTooltip('Add'),
     );
     await tap(t, addFries);
+    await chooseSizeIfAsked(t);
     final draftButton = find.byWidgetPredicate(
       (widget) => widget is PrimaryButton && widget.label.startsWith('View order ·'),
     );
@@ -80,6 +83,7 @@ void main() {
     expect(find.text('Order #998'), findsOneWidget);
     expect(find.text('Already sent'), findsOneWidget);
     await tap(t, addFries);
+    await chooseSizeIfAsked(t);
     await tap(t, draftButton);
     await tapText(t, 'Send add-on');
     final orders = (await t.runAsync(repository.getOrders))!;
@@ -118,7 +122,8 @@ void main() {
         await tapText(t, 'New dine-in order');
         await tapText(t, 'T01 · Available');
         await tapText(t, 'Continue to menu');
-        await tapText(t, 'Chicken Tikka Pizza (M)');
+        await tapText(t, 'Chicken Tikka Pizza');
+        await tapText(t, 'Medium · Rs 1,450');
         await tapText(t, 'Stuffed Crust +Rs 300');
         await tap(t, find.textContaining('Add 1 to order'));
         // Back to the top of the menu, where the search field is.
@@ -199,7 +204,7 @@ void main() {
     final repo = MockPosRepository(latency: Duration.zero);
     final fries = (await t.runAsync(repo.getMenuItems))!.firstWhere((i) => i.name == 'Fries');
     await t.runAsync(() => repo.placeOrder(
-        type: OrderType.takeaway, serverId: 1, items: [CartItem(item: fries, modifiers: [])]));
+        type: OrderType.takeaway, serverId: 1, items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])]));
     Offset at(int id) =>
         t.getTopLeft(find.ancestor(of: find.textContaining('#$id / '), matching: find.byType(InfoCard)).first);
 
@@ -235,7 +240,7 @@ void main() {
       expect(find.text('2 items · Rs 700'), findsOneWidget);
       setScreen(t, landscape);
       await t.pumpAndSettle();
-      expect(find.text('2 × Fries'), findsOneWidget); // side panel
+      expect(find.text('2 × Fries (Regular)'), findsOneWidget); // side panel
       setScreen(t, portrait);
       await t.pumpAndSettle();
       expect(find.text('2 items · Rs 700'), findsOneWidget);
@@ -245,7 +250,7 @@ void main() {
       setScreen(t, landscape);
       await t.pumpAndSettle();
       expect(find.text('Sana'), findsOneWidget);
-      expect(find.text('2 × Fries'), findsOneWidget);
+      expect(find.text('2 × Fries (Regular)'), findsOneWidget);
       await tapText(t, 'Send to kitchen');
       await tapText(t, 'View active orders');
       await tap(t, find.textContaining('#1001'));

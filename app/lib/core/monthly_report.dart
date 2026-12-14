@@ -67,7 +67,8 @@ class MonthlyReport {
     final amount = <String, double>{};
     for (final o in paid) {
       for (final line in o.liveItems) {
-        final name = line.item.name;
+        // Sizes count separately: a Large pizza sells differently from a Small one.
+        final name = line.title;
         qty[name] = (qty[name] ?? 0) + line.quantity;
         amount[name] = (amount[name] ?? 0) + line.lineTotal;
       }

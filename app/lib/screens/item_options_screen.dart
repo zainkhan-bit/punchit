@@ -32,6 +32,10 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
   ];
 
   final Map<int, Set<int>> _selected = {};
+
+  /// The chosen size id, for products with sizes. Not chosen for the server:
+  /// a wrong size is a wrong bill.
+  int? _sizeId;
   late int _qty;
   String? _error;
   late final TextEditingController _noteCtrl;
@@ -45,6 +49,8 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
       _selected[g.id] = {};
     }
     final ex = widget.existing;
+    final liveSizes = _item.availableSizes;
+    _sizeId = ex?.size?.id ?? (liveSizes.length == 1 ? liveSizes.single.id : null);
     if (ex != null) {
       for (final m in ex.modifiers) {
         for (final g in _item.modifierGroups) {
@@ -74,10 +80,15 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
         if (_selected[g.id]!.contains(o.id)) o,
   ];
 
+  ItemSize? get _size => _item.sizes.where((x) => x.id == _sizeId).firstOrNull;
+
+  double get _basePrice => _size?.price ?? (_item.hasSizes ? 0 : _item.price);
+
   double get _total =>
-      (_item.price + _selectedOptions.fold(0.0, (s, o) => s + o.price)) * _qty;
+      (_basePrice + _selectedOptions.fold(0.0, (s, o) => s + o.price)) * _qty;
 
   String? get _validationError {
+    if (_item.hasSizes && _size == null) return 'Select a size';
     for (final g in _item.modifierGroups) {
       if (_selected[g.id]!.length < g.minSelect) return 'Select ${g.name}';
     }
@@ -116,6 +127,7 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
     }
     Navigator.of(context).pop(CartItem(
       item: _item,
+      size: _size,
       modifiers: _selectedOptions,
       quantity: _qty,
       note: _noteCtrl.text.trim(),
@@ -174,13 +186,45 @@ class _ItemOptionsScreenState extends State<ItemOptionsScreen> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            rs(_item.price),
+                            _item.hasSizes
+                                ? (_size == null ? 'from ${rs(_item.startingPrice)}' : '${_size!.name} · ${rs(_size!.price)}')
+                                : rs(_item.price),
                             style: theme.textTheme.titleMedium,
                           ),
                         ),
                       ],
                     ),
                   ),
+                  if (_item.hasSizes) ...[
+                    const SizedBox(height: 12),
+                    InfoCard(
+                      key: const ValueKey('size-picker'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Size', style: theme.textTheme.titleMedium),
+                          Text('Required · select 1', style: theme.textTheme.bodySmall),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final size in _item.availableSizes)
+                                Pill(
+                                  key: ValueKey('size-${size.id}'),
+                                  label: '${size.name} · ${rs(size.price)}',
+                                  selected: _sizeId == size.id,
+                                  onTap: () => setState(() {
+                                    _sizeId = size.id;
+                                    _error = null;
+                                  }),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   for (final group in _item.modifierGroups) ...[
                     const SizedBox(height: 12),
                     InfoCard(

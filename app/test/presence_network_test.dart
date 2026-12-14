@@ -9,6 +9,8 @@ import 'package:punchit_app/models/models.dart';
 import 'package:punchit_app/widgets/connection_banner.dart';
 import 'package:punchit_app/widgets/signed_in_staff_card.dart';
 
+import 'sizes_helper.dart';
+
 Future<Staff> staff(PosRepository repo, String code, String pin) async =>
     (await repo.login(code, pin))!;
 
@@ -108,7 +110,7 @@ void main() {
       await repo.start();
       final item = (await repo.getMenuItems()).firstWhere((i) => i.name == 'Fries');
       await repo.placeOrder(
-          type: OrderType.takeaway, serverId: 1, items: [CartItem(item: item, modifiers: [])]);
+          type: OrderType.takeaway, serverId: 1, items: [CartItem(item: item, size: item.defaultSize, modifiers: [])]);
       expect(repo.syncIssue.value, SyncIssue.none);
     });
   });

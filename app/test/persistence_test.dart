@@ -4,6 +4,8 @@ import 'package:punchit_app/data/local_store.dart';
 import 'package:punchit_app/data/mock_pos_repository.dart';
 import 'package:punchit_app/models/models.dart';
 
+import 'sizes_helper.dart';
+
 void main() {
   test('Order, payment aur naya staff app restart ke baad bhi rehte hain', () async {
     final store = MemoryStore();
@@ -15,7 +17,7 @@ void main() {
       type: OrderType.takeaway,
       serverId: 1,
       customerName: 'Usman',
-      items: [CartItem(item: fries, modifiers: [], quantity: 2, note: 'Extra salt')],
+      items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [], quantity: 2, note: 'Extra salt')],
     );
     final cash = (await repo.getPaymentMethods()).first;
     await repo.payOrder(orderId: orderId, method: cash, discount: 50, amountReceived: 1000);
@@ -36,7 +38,7 @@ void main() {
     final nextId = await reopened.placeOrder(
       type: OrderType.takeaway,
       serverId: 1,
-      items: [CartItem(item: fries, modifiers: [])],
+      items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])],
     );
     expect(nextId, orderId + 1);
   });
@@ -48,7 +50,7 @@ void main() {
     await repo.placeOrder(
       type: OrderType.takeaway,
       serverId: 1,
-      items: [CartItem(item: fries, modifiers: [])],
+      items: [CartItem(item: fries, size: fries.defaultSize, modifiers: [])],
     );
     expect((await repo.getOrders()).length, 5);
 

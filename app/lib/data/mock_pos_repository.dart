@@ -143,6 +143,7 @@ class MockPosRepository implements PosRepository {
           for (final c in o.items)
             {
               'item': c.item.toJson(),
+              if (c.size != null) 'size': c.size!.toJson(),
               'modifiers': c.modifiers.map((m) => m.toJson()).toList(),
               'quantity': c.quantity,
               'note': c.note,
@@ -181,6 +182,7 @@ class MockPosRepository implements PosRepository {
         for (final c in (j['items'] as List))
           CartItem(
             item: MenuItem.fromJson(c['item']),
+            size: c['size'] == null ? null : ItemSize.fromJson(c['size']),
             modifiers: [
               for (final m in (c['modifiers'] as List)) ModifierOption.fromJson(m),
             ],
@@ -344,29 +346,50 @@ class MockPosRepository implements PosRepository {
     const MenuCategory(id: 4, name: 'Drinks', sortOrder: 4),
   ];
 
+  // Size ids start at 101 so they never clash with other sample ids; new ones come from _nextId.
   late final List<MenuItem> _items = [
-    _item(1, 1, 'Chicken Tikka Pizza (M)', 1450, groups: [1, 2]),
-    _item(2, 1, 'Fajita Pizza (M)', 1450, groups: [1, 2]),
-    _item(3, 1, 'Veggie Pizza (M)', 1250, groups: [1, 2]),
+    _item(1, 1, 'Chicken Tikka Pizza', 1450, groups: [1, 2], sizes: const [
+      ItemSize(id: 101, name: 'Small', price: 850),
+      ItemSize(id: 102, name: 'Medium', price: 1450),
+      ItemSize(id: 103, name: 'Large', price: 1950),
+    ]),
+    _item(2, 1, 'Fajita Pizza', 1450, groups: [1, 2], sizes: const [
+      ItemSize(id: 104, name: 'Small', price: 850),
+      ItemSize(id: 105, name: 'Medium', price: 1450),
+      ItemSize(id: 106, name: 'Large', price: 1950),
+    ]),
+    _item(3, 1, 'Veggie Pizza', 1250, groups: [1, 2], sizes: const [
+      ItemSize(id: 107, name: 'Small', price: 750),
+      ItemSize(id: 108, name: 'Medium', price: 1250),
+      ItemSize(id: 109, name: 'Large', price: 1750),
+    ]),
     _item(4, 2, 'Nuggets (6pc)', 450),
-    _item(5, 2, 'Fries', 350),
+    _item(5, 2, 'Fries', 350, sizes: const [
+      ItemSize(id: 110, name: 'Regular', price: 350),
+      ItemSize(id: 111, name: 'Large', price: 550),
+    ]),
     _item(6, 2, 'Oven Baked Wings', 650),
     _item(7, 3, 'Zinger Burger', 650, groups: [3]),
     _item(8, 3, 'Beef Burger', 750, groups: [3]),
-    _item(9, 4, 'Soft Drink', 150),
+    _item(9, 4, 'Soft Drink', 150, sizes: const [
+      ItemSize(id: 112, name: 'Regular', price: 150),
+      ItemSize(id: 113, name: '1.5 Litre', price: 280),
+    ]),
     _item(10, 4, 'Mineral Water', 100),
     _item(11, 4, 'Mint Margarita', 350, available: false),
   ];
 
   MenuItem _item(int id, int cat, String name, double price,
-      {List<int> groups = const [], bool available = true}) {
+      {List<int> groups = const [], List<ItemSize> sizes = const [], bool available = true}) {
     return MenuItem(
       id: id,
       categoryId: cat,
       name: name,
-      price: price,
+      // With sizes the product's price is its smallest size.
+      price: sizes.isEmpty ? price : sizes.map((s) => s.price).reduce((a, b) => a < b ? a : b),
       isAvailable: available,
       modifierGroups: _groups.where((g) => groups.contains(g.id)).toList(),
+      sizes: sizes,
     );
   }
 
@@ -404,7 +427,7 @@ class MockPosRepository implements PosRepository {
       customerName: 'Usman',
       items: [CartItem(item: _items[6], modifiers: [], quantity: 2)],
       kitchenStatus: KitchenStatus.preparing,
-      createdAt: DateTime.now().subtract(const Duration(minutes: 6)),
+      createdAt: _sampleTime(6),
     ),
     PlacedOrder(
       id: 998,
@@ -413,11 +436,11 @@ class MockPosRepository implements PosRepository {
       table: _tables[1],
       server: _staff[0],
       items: [
-        CartItem(item: _items[0], modifiers: [_groups[0].options[0]]),
-        CartItem(item: _items[8], modifiers: [], quantity: 2),
+        CartItem(item: _items[0], size: _items[0].sizes[1], modifiers: [_groups[0].options[0]]),
+        CartItem(item: _items[8], size: _items[8].sizes[0], modifiers: [], quantity: 2),
       ],
       kitchenStatus: KitchenStatus.ready,
-      createdAt: DateTime.now().subtract(const Duration(minutes: 18)),
+      createdAt: _sampleTime(18),
     ),
     PlacedOrder(
       id: 997,
@@ -427,11 +450,11 @@ class MockPosRepository implements PosRepository {
       server: _staff[2],
       items: [
         CartItem(item: _items[7], modifiers: []),
-        CartItem(item: _items[4], modifiers: []),
+        CartItem(item: _items[4], size: _items[4].sizes[0], modifiers: []),
       ],
       status: OrderStatus.billed,
       kitchenStatus: KitchenStatus.served,
-      createdAt: DateTime.now().subtract(const Duration(minutes: 40)),
+      createdAt: _sampleTime(40),
     ),
     _paidSample(),
   ];
@@ -443,13 +466,22 @@ class MockPosRepository implements PosRepository {
       hall: _halls[0],
       table: _tables[0],
       server: _staff[0],
-      items: [CartItem(item: _items[2], modifiers: [_groups[0].options[0]])],
+      items: [CartItem(item: _items[2], size: _items[2].sizes[1], modifiers: [_groups[0].options[0]])],
       kitchenStatus: KitchenStatus.served,
-      createdAt: DateTime.now().subtract(const Duration(minutes: 95)),
+      createdAt: _sampleTime(95),
     );
     _applyPayment(o, _paymentMethods[0], 0, 1500, '');
-    o.closedAt = o.createdAt.add(const Duration(minutes: 35));
+    final closed = o.createdAt.add(const Duration(minutes: 35));
+    o.closedAt = closed.isAfter(DateTime.now()) ? DateTime.now() : closed;
     return o;
+  }
+
+  /// [minutesAgo] from now, but never before midnight, so the sample paid order is always today's sale.
+  static DateTime _sampleTime(int minutesAgo) {
+    final now = DateTime.now();
+    final t = now.subtract(Duration(minutes: minutesAgo));
+    final midnight = DateTime(now.year, now.month, now.day);
+    return t.isBefore(midnight) ? midnight : t;
   }
 
   AppSettings _settings = const AppSettings(
@@ -578,8 +610,18 @@ class MockPosRepository implements PosRepository {
       final modifiers = [for (final m in line.modifiers) options[m.id]];
       _require(!modifiers.contains(null), 'Options for ${line.item.name} have changed. Add the item again.');
       _require(line.quantity > 0, 'Quantity must be at least 1');
+      ItemSize? size;
+      if (current!.hasSizes) {
+        _require(line.size != null, 'Select a size for ${current.name}');
+        size = current.sizes.where((x) => x.id == line.size!.id).firstOrNull;
+        _require(size != null, 'Sizes for ${current.name} have changed. Add the item again.');
+        _require(size!.isAvailable, '${current.name} (${size.name}) is not available right now');
+      } else {
+        _require(line.size == null, 'Sizes for ${current.name} have changed. Add the item again.');
+      }
       lines.add(CartItem(
-        item: current!,
+        item: current,
+        size: size,
         modifiers: modifiers.cast<ModifierOption>(),
         quantity: line.quantity,
         note: line.note,
@@ -761,6 +803,7 @@ class MockPosRepository implements PosRepository {
         i + 1,
         CartItem(
           item: line.item,
+          size: line.size,
           modifiers: line.modifiers,
           quantity: qty,
           note: line.note,
@@ -905,8 +948,20 @@ class MockPosRepository implements PosRepository {
     await Future.delayed(_delay);
     final name = item.name.trim();
     _require(name.isNotEmpty, 'Enter a product name');
-    _require(item.price >= 0, 'Enter a valid price');
     _require(_categories.any((c) => c.id == item.categoryId), 'Select a category');
+    final sizes = <ItemSize>[];
+    for (final size in item.sizes) {
+      final sizeName = size.name.trim();
+      _require(sizeName.isNotEmpty, 'Enter a name for each size');
+      _require(size.price >= 0, 'Enter a valid price for $sizeName');
+      _require(!sizes.any((x) => x.name.toLowerCase() == sizeName.toLowerCase()),
+          'Size "$sizeName" is listed twice');
+      sizes.add(size.copyWith(id: size.id == 0 ? _nextId++ : size.id, name: sizeName));
+    }
+    _require(sizes.isEmpty || sizes.length >= 2, 'Add at least 2 sizes, or remove sizes and use one price');
+    // With sizes, the product's own price is its smallest size price (for sorting and old screens).
+    final price = sizes.isEmpty ? item.price : sizes.map((x) => x.price).reduce((a, b) => a < b ? a : b);
+    _require(price >= 0, 'Enter a valid price');
     _require(
       !_items.any((x) => x.id != item.id && x.name.toLowerCase() == name.toLowerCase()),
       'A product named "$name" already exists',
@@ -915,10 +970,11 @@ class MockPosRepository implements PosRepository {
       id: id,
       categoryId: item.categoryId,
       name: name,
-      price: item.price,
+      price: price,
       stationId: item.stationId,
       isAvailable: item.isAvailable,
       modifierGroups: item.modifierGroups,
+      sizes: sizes,
     );
     return _upsert<MenuItem>(_items, build(item.id), (x) => x.id, build);
   }
@@ -1007,14 +1063,7 @@ class MockPosRepository implements PosRepository {
     for (var i = 0; i < _items.length; i++) {
       final it = _items[i];
       if (it.stationId == id) {
-        _items[i] = MenuItem(
-          id: it.id,
-          categoryId: it.categoryId,
-          name: it.name,
-          price: it.price,
-          isAvailable: it.isAvailable,
-          modifierGroups: it.modifierGroups,
-        );
+        _items[i] = it.copyWith(clearStation: true);
       }
     }
     _changed();

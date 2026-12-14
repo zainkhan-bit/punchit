@@ -17,6 +17,23 @@ class ProductFormScreen extends StatefulWidget {
   State<ProductFormScreen> createState() => _ProductFormScreenState();
 }
 
+/// One editable size row: name, price and whether it can be ordered.
+class _SizeRow {
+  _SizeRow({this.id = 0, String name = '', String price = '', this.available = true})
+      : name = TextEditingController(text: name),
+        price = TextEditingController(text: price);
+
+  final int id;
+  final TextEditingController name;
+  final TextEditingController price;
+  bool available;
+
+  void dispose() {
+    name.dispose();
+    price.dispose();
+  }
+}
+
 class _ProductFormScreenState extends State<ProductFormScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _name;
@@ -30,6 +47,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   int _stationId = 0;
   bool _available = true;
   final Set<int> _groupIds = {};
+  bool _hasSizes = false;
+  final List<_SizeRow> _sizes = [];
 
   bool _loading = true;
   bool _saving = false;
@@ -49,6 +68,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     _stationId = e?.stationId ?? 0;
     _available = e?.isAvailable ?? true;
     _groupIds.addAll(e?.modifierGroups.map((g) => g.id) ?? const <int>[]);
+    _hasSizes = e?.hasSizes ?? false;
+    for (final size in e?.sizes ?? const <ItemSize>[]) {
+      _sizes.add(_SizeRow(id: size.id, name: size.name, price: _plain(size.price), available: size.isAvailable));
+    }
     _load();
   }
 
@@ -83,8 +106,50 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   void dispose() {
     _name.dispose();
     _price.dispose();
+    for (final r in _sizes) {
+      r.dispose();
+    }
     super.dispose();
   }
+
+  static String _plain(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+
+  /// Starts the size list from a common set, keeping any price already typed for the same name.
+  void _useSizeSet(List<String> names) {
+    final old = {for (final r in _sizes) r.name.text.trim().toLowerCase(): r};
+    setState(() {
+      final next = [
+        for (final n in names)
+          old.remove(n.toLowerCase()) ?? _SizeRow(name: n),
+      ];
+      for (final r in old.values) {
+        r.dispose();
+      }
+      _sizes
+        ..clear()
+        ..addAll(next);
+    });
+  }
+
+  void _setHasSizes(bool on) {
+    setState(() {
+      _hasSizes = on;
+      if (on && _sizes.isEmpty) {
+        final base = _price.text.trim();
+        _sizes.addAll([_SizeRow(name: 'Regular', price: base), _SizeRow(name: 'Large')]);
+      }
+    });
+  }
+
+  List<ItemSize> get _sizeValues => [
+        for (final r in _sizes)
+          ItemSize(
+            id: r.id,
+            name: r.name.text.trim(),
+            price: double.tryParse(r.price.text.trim()) ?? -1,
+            isAvailable: r.available,
+          ),
+      ];
 
   String get _categoryStationName {
     final cat = _categories.where((c) => c.id == _categoryId).firstOrNull;
@@ -100,11 +165,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _error = null;
     });
     try {
+      final sizes = _hasSizes ? _sizeValues : const <ItemSize>[];
       await context.read<PosRepository>().saveMenuItem(MenuItem(
             id: widget.existing?.id ?? 0,
             categoryId: _categoryId!,
             name: _name.text,
-            price: double.parse(_price.text.trim()),
+            price: _hasSizes ? 0 : double.parse(_price.text.trim()),
+            sizes: sizes,
             stationId: _stationId == 0 ? null : _stationId,
             isAvailable: _available,
             modifierGroups:
@@ -141,22 +208,100 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                     textCapitalization: TextCapitalization.words,
                     decoration: const InputDecoration(
                       labelText: 'Product name',
-                      hintText: 'e.g. Chicken Tikka Pizza (M)',
+                      hintText: 'e.g. Chicken Tikka Pizza',
                     ),
                     validator: V.req,
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
-                    controller: _price,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
-                    decoration: const InputDecoration(
-                      labelText: 'Price',
-                      prefixText: 'Rs ',
-                      helperText: 'Before tax',
-                    ),
-                    validator: V.price,
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    key: const ValueKey('has-sizes'),
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Sold in sizes'),
+                    subtitle: const Text('Each size has its own price, e.g. Small / Medium / Large.'),
+                    value: _hasSizes,
+                    onChanged: _setHasSizes,
                   ),
+                  if (!_hasSizes)
+                    TextFormField(
+                      controller: _price,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Price',
+                        prefixText: 'Rs ',
+                        helperText: 'Before tax',
+                      ),
+                      validator: V.price,
+                    )
+                  else ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        ActionChip(
+                          label: const Text('Small / Medium / Large'),
+                          onPressed: () => _useSizeSet(const ['Small', 'Medium', 'Large']),
+                        ),
+                        ActionChip(
+                          label: const Text('Regular / Large'),
+                          onPressed: () => _useSizeSet(const ['Regular', 'Large']),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    for (final (i, row) in _sizes.indexed)
+                      Padding(
+                        key: ObjectKey(row),
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 5,
+                              child: TextFormField(
+                                key: ValueKey('size-name-$i'),
+                                controller: row.name,
+                                textCapitalization: TextCapitalization.words,
+                                decoration: InputDecoration(labelText: 'Size ${i + 1}'),
+                                validator: V.req,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 4,
+                              child: TextFormField(
+                                key: ValueKey('size-price-$i'),
+                                controller: row.price,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                decoration: const InputDecoration(labelText: 'Price', prefixText: 'Rs '),
+                                validator: V.price,
+                              ),
+                            ),
+                            Checkbox(
+                              value: row.available,
+                              semanticLabel: 'Size ${i + 1} available',
+                              onChanged: (v) => setState(() => row.available = v ?? true),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove size ${i + 1}',
+                              onPressed: _sizes.length <= 2
+                                  ? null
+                                  : () => setState(() => _sizes.removeAt(i).dispose()),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Text('Tick = can be ordered. Prices are before tax.', style: t.bodySmall),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => setState(() => _sizes.add(_SizeRow())),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Add size'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   DropdownButtonFormField<int>(
                     initialValue: _categoryId,
