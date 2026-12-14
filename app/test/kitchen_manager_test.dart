@@ -137,7 +137,7 @@ void main() {
     await tapText(t, 'Sign out');
     await t.pumpAndSettle();
     expect(find.text('Sign out?'), findsOneWidget);
-    await tapText(t, 'Haan, sign out');
+    await tapText(t, 'Yes, sign out');
     await t.pumpAndSettle();
     expect(find.text('Sign in'), findsOneWidget);
     await login(t, 'K102');

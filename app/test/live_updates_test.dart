@@ -35,6 +35,6 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text('Ready to serve'), findsNothing);
-    expect(find.text('Served · Payment baqi'), findsOneWidget);
+    expect(find.text('Served · Payment pending'), findsOneWidget);
   });
 }

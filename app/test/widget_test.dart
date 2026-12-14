@@ -65,7 +65,7 @@ void main() {
         tester.view.viewInsets = const FakeViewPadding(bottom: 300);
         await tester.pumpAndSettle();
         await tester.ensureVisible(pin);
-        expect(tester.getSize(find.byTooltip('PIN dikhao')).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(find.byTooltip('Show PIN')).width, greaterThanOrEqualTo(48));
         final submit = find.widgetWithText(FilledButton, 'Sign in');
         await tester.ensureVisible(submit);
         await tester.pumpAndSettle();

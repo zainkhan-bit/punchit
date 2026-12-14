@@ -698,13 +698,13 @@ class PlacedOrder {
   String get statusLabel => switch (status) {
     OrderStatus.paid => 'Paid · ${paymentMethod?.name ?? ''}',
     OrderStatus.cancelled => 'Cancelled',
-    OrderStatus.billed => 'Bill printed · Payment baqi',
+    OrderStatus.billed => 'Bill printed · Payment pending',
     OrderStatus.open => switch (kitchenStatus) {
       KitchenStatus.pending => 'Sent to kitchen',
       KitchenStatus.preparing => 'Preparing',
       KitchenStatus.ready =>
       isDineIn ? 'Ready to serve' : 'Ready · Waiting for pickup',
-      KitchenStatus.served => 'Served · Payment baqi',
+      KitchenStatus.served => 'Served · Payment pending',
     },
   };
 }

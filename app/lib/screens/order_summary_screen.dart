@@ -68,11 +68,11 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Saare items hata dein?'),
+        title: const Text('Remove all items?'),
         content: const Text('The cart will be emptied. The table and customer stay the same.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Nahi')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Haan, clear')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes, clear')),
         ],
       ),
     );
@@ -230,7 +230,7 @@ class _OrderSummaryScreenState extends State<OrderSummaryScreen> {
                     ? const SizedBox.shrink()
                     : order.isDineIn && addOn == null
                         ? IconButton(
-                            tooltip: 'Table badlo',
+                            tooltip: 'Change table',
                             icon: const Icon(Icons.table_restaurant_outlined),
                             onPressed: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
