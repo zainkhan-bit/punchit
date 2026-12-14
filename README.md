@@ -10,7 +10,7 @@
 ![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Cloud_Firestore-live_sync-FFCA28?logo=firebase&logoColor=black)
 ![Android](https://img.shields.io/badge/Android-phone_%26_tablet-3DDC84?logo=android&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-330%2B_passing-047857)
+![Tests](https://img.shields.io/badge/tests-334_passing-047857)
 ![Version](https://img.shields.io/badge/version-2.0-047857)
 
 [SaaS](#punchit-as-a-saas) · [Features](#main-features) · [Screenshots](#screenshots) · [Install](#install-the-app-android) · [Demo accounts](#demo-accounts) · [Run from source](#run-from-source) · [Tests](#tests) · [Team](#team-and-contributions)
@@ -27,6 +27,7 @@
 | **Team** | M. Zain Khan (SAP 66157) · Sameer Abdullah (SAP 64860) |
 | **Figma** | [PunchIt — Restaurant POS Prototype](https://www.figma.com/design/9FR4QHRafelroeX5xowQky/PunchIt-%E2%80%94-Restaurant-POS-Prototype?node-id=4-9&t=f21O1SKP7F0Lviyu-1) |
 | **Download** | Android APK on [GitHub Releases](https://github.com/zainkhan-bit/punchit/releases) (v1.0.0 build coming soon) |
+| **Privacy** | [Privacy policy](https://zainkhan-bit.github.io/punchit/privacy.html) · [Delete your account](https://zainkhan-bit.github.io/punchit/delete-account.html) |
 
 Floor staff punch dine-in and takeaway orders on their phones. The kitchen sees each order as a ticket the moment it is sent. Managers control the menu, tables, tax, staff and reports from inside the app — nothing is hard-coded.
 
@@ -70,7 +71,8 @@ PunchIt runs many restaurants from one app. There are three kinds of account:
 2. The restaurant is **pending**. The platform owner sees it in the platform panel and taps **Approve** → 14-day trial starts.
 3. The owner's screen opens the app by itself. Owner → **Subscription & devices** → **Link a device** shows a restaurant code and a 6-digit code (valid 10 minutes, works once).
 4. On a staff phone: **Link this device** → enter both codes → staff sign in with their PIN.
-5. Before the end date the owner sees a warning; the platform owner taps **Extend 30 days** or **Extend 1 year** after payment. If access ends or the restaurant is suspended, every phone of that restaurant shows why instead of the app. Its data is kept.
+5. The owner can delete the restaurant and account any time: Subscription & devices → **Delete restaurant and account** (restaurant code + password).
+6. Before the end date the owner sees a warning; the platform owner taps **Extend 30 days** or **Extend 1 year** after payment. If access ends or the restaurant is suspended, every phone of that restaurant shows why instead of the app. Its data is kept.
 
 | Plan | Devices | Price (set in `app/lib/saas/saas_models.dart`) |
 | --- | --- | --- |
@@ -238,6 +240,26 @@ The repository already points at the team's Firebase project (free Spark plan is
 
 Old single-restaurant data in `punchit/state` is not used any more; the new rules close it.
 
+### Google Play
+
+Everything for the listing (texts, data safety answers, icon, feature graphic, screenshots, reviewer login, testers message) is in [`docs/play-store/`](docs/play-store/README.md). Privacy policy and account deletion pages are in `docs/` and go live with GitHub Pages (Settings → Pages → `main` / `docs`).
+
+Build the upload file once you have a Play developer account:
+
+1. Create the upload key (keep the file and passwords safe and private; without them the app cannot be updated):
+   ```bash
+   keytool -genkey -v -keystore C:\Users\HP\punchit-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+2. Copy `app/android/key.properties.example` to `app/android/key.properties` and fill in the passwords and the `.jks` path. Both files are ignored by git.
+3. Build:
+   ```bash
+   cd app
+   flutter build appbundle --release
+   # build/app/outputs/bundle/release/app-release.aab
+   ```
+
+Without `key.properties` release builds use the debug key, so APKs for friends keep working.
+
 ### Icons and splash
 
 Logo files are in `app/assets/branding/`. After changing them:
@@ -256,14 +278,14 @@ flutter analyze
 flutter test
 ```
 
-Over 330 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository (validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner), the SaaS flows (sign-up, approval, plans and access dates, suspension, device linking and limits, restaurants never sharing data) and every screen in portrait and landscape without overflow.
+334 automated tests cover the server, kitchen and manager flows on both the local and the Firestore repository (validation messages, role checks, add-ons, voids, cancels, waiting orders, order locks, table order, monthly report, persistence, live sync between two devices, signed-in staff, the network banner), the SaaS flows (sign-up, approval, plans and access dates, suspension, device linking and limits, restaurants never sharing data) and every screen in portrait and landscape without overflow.
 
 Security rules run in the Firebase emulator (needs Node.js and Java):
 
 ```bash
 cd firestore-tests
 npm install
-npm test        # 13 checks: isolation between restaurants, approval, device links, suspension, expiry
+npm test        # 14 checks: isolation between restaurants, approval, device links, suspension, expiry
 ```
 
 ## Project structure
@@ -282,7 +304,9 @@ punchit/
 │   │   └── widgets/             reusable UI: cards, cart line, approval dialog, admin guard
 │   ├── test/                    unit and widget tests, screenshot generator
 │   └── assets/                  Inter font, logo
-├── docs/screenshots/            screenshots used here and in the report
+├── docs/                        website, privacy policy, account deletion page (GitHub Pages)
+│   ├── play-store/              Google Play listing kit
+│   └── screenshots/             screenshots used here and in the report
 ├── firestore.rules              Firestore security rules (one restaurant cannot see another)
 ├── firestore-tests/             rules tests in the Firebase emulator
 ├── firebase.json                rules deploy and emulator settings
@@ -310,6 +334,7 @@ Screens never touch storage directly: they call `PosRepository`. `MockPosReposit
 - A restaurant's workspace opens only for its owner and its linked devices, only while it is active and before its end date
 - A device link code is 6 digits, works once and expires after 10 minutes; the plan limits how many devices can be linked
 - One restaurant per owner account; the platform owner cannot read a restaurant's orders or sales
+- Deleting a restaurant needs the owner's password and its code; only the owner can delete it
 
 ## Security limitations
 

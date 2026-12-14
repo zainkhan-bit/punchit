@@ -169,7 +169,8 @@ class _TenantGateState extends State<TenantGate> {
     final access = tenant.accessAt(widget.service.now());
     if (access != TenantAccess.active) {
       return PunchItApp(
-        home: TenantStatusScreen(tenant: tenant, access: access, isOwner: widget.isOwner, onLeave: _leave),
+        home: TenantStatusScreen(
+            service: widget.service, tenant: tenant, access: access, isOwner: widget.isOwner, onLeave: _leave),
       );
     }
     return Provider<SaasSession?>.value(

@@ -22,6 +22,12 @@ abstract class AuthGateway {
   Future<void> signInAnonymously();
   Future<void> sendPasswordReset(String email);
   Future<void> signOut();
+
+  /// Checks the password again before something that cannot be undone.
+  Future<void> reauthenticate(String password);
+
+  /// Deletes the signed-in account for good.
+  Future<void> deleteCurrentUser();
 }
 
 class FirebaseAuthGateway implements AuthGateway {
@@ -74,6 +80,19 @@ class FirebaseAuthGateway implements AuthGateway {
 
   @override
   Future<void> signOut() => _auth.signOut();
+
+  @override
+  Future<void> reauthenticate(String password) => _run(() async {
+        final user = _auth.currentUser;
+        final email = user?.email;
+        if (user == null || email == null) throw const SaasException('Sign in with your e-mail first.');
+        await user.reauthenticateWithCredential(EmailAuthProvider.credential(email: email, password: password));
+      });
+
+  @override
+  Future<void> deleteCurrentUser() => _run(() async {
+        await _auth.currentUser?.delete();
+      });
 }
 
 /// Plain-English text for Firebase Authentication error codes.
@@ -85,6 +104,7 @@ String authMessage(String code) => switch (code) {
       'user-disabled' => 'This account has been disabled. Contact PunchIt support.',
       'too-many-requests' => 'Too many attempts. Wait a few minutes and try again.',
       'network-request-failed' => 'No internet. Check the connection and try again.',
+      'requires-recent-login' => 'For safety, sign out and sign in again, then retry.',
       'operation-not-allowed' => 'This sign-in method is turned off in Firebase. Turn it on in the Firebase console.',
       _ => 'Could not sign in ($code). Try again.',
     };

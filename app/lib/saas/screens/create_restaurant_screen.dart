@@ -5,6 +5,7 @@ import '../saas_models.dart';
 import '../saas_service.dart';
 import '../saas_session.dart';
 import '../saas_ui.dart';
+import 'delete_account.dart';
 
 /// Step 2 of sign-up: the restaurant's details and the owner's PIN for the staff screens.
 class CreateRestaurantScreen extends StatefulWidget {
@@ -134,6 +135,12 @@ class _CreateRestaurantScreenState extends State<CreateRestaurantScreen> {
         ],
         const SizedBox(height: 20),
         PrimaryButton(label: 'Submit for approval', loading: _busy, onPressed: _create),
+        const SizedBox(height: 16),
+        TextButton(
+          style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+          onPressed: _busy ? null : () => deleteRestaurantAndAccount(context, widget.service),
+          child: const Text('Delete this account'),
+        ),
       ],
     );
   }

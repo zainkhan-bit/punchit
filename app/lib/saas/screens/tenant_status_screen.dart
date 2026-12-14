@@ -3,18 +3,23 @@ import 'package:flutter/material.dart';
 import '../../widgets/ui_kit.dart';
 import '../saas_models.dart';
 import '../saas_session.dart';
+import '../saas_service.dart';
 import '../saas_ui.dart';
+import 'delete_account.dart';
 
 /// Shown instead of the app while a restaurant is pending, expired, suspended or rejected.
 class TenantStatusScreen extends StatelessWidget {
   const TenantStatusScreen({
     super.key,
+    this.service,
     required this.tenant,
     required this.access,
     required this.isOwner,
     required this.onLeave,
   });
 
+  /// For the owner's delete option.
+  final SaasService? service;
   final Tenant tenant;
   final TenantAccess access;
   final bool isOwner;
@@ -84,6 +89,14 @@ class TenantStatusScreen extends StatelessWidget {
             await onLeave();
           },
         ),
+        if (isOwner && service != null) ...[
+          const SizedBox(height: 16),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => deleteRestaurantAndAccount(context, service!, tenant: tenant),
+            child: const Text('Delete restaurant and account'),
+          ),
+        ],
       ],
     );
   }

@@ -289,6 +289,32 @@ class SaasService {
     await auth.signOut();
   }
 
+  /// Deletes the owner's restaurant (menu, staff, orders, devices, history) and their account.
+  /// Linked devices are sent back to the welcome screen at their next start.
+  /// The password is checked first, so a wrong one deletes nothing.
+  Future<void> deleteRestaurantAndAccount({required String password}) async {
+    final uid = _requireUid();
+    if (auth.isAnonymous) throw const SaasException('Only an owner account can be deleted.');
+    await auth.reauthenticate(password);
+    await _guard(() async {
+      final owner = await _db.collection('owners').doc(uid).get();
+      final tenantId = owner.data()?['tenantId'] as String?;
+      if (tenantId != null) {
+        final tenant = _tenant(tenantId);
+        // Children first: the rules check ownership on the restaurant document.
+        for (final name in ['devices', 'link_codes', 'events', 'state']) {
+          final docs = await tenant.collection(name).get();
+          for (final d in docs.docs) {
+            await d.reference.delete();
+          }
+        }
+        await tenant.delete();
+      }
+      if (owner.exists) await owner.reference.delete();
+    }, denied: 'Could not delete the restaurant. Try again.');
+    await auth.deleteCurrentUser();
+  }
+
   // ---------------------------------------------------------------- platform
 
   Stream<List<Tenant>> watchAllTenants() => _db

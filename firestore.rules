@@ -39,6 +39,8 @@ service cloud.firestore {
     // One restaurant per owner account.
     match /owners/{ownerUid} {
       allow read: if signedIn() && (uid() == ownerUid || isPlatformAdmin());
+      // The owner deletes their account (Delete restaurant and account).
+      allow delete: if signedIn() && uid() == ownerUid;
       allow create: if byEmail() && uid() == ownerUid
         && request.resource.data.keys().hasOnly(['tenantId', 'createdAt'])
         && getAfter(/databases/$(database)/documents/tenants/$(request.resource.data.tenantId)).data.ownerUid == uid();
@@ -69,6 +71,9 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/owners/$(uid()))
         && getAfter(/databases/$(database)/documents/owners/$(uid())).data.tenantId == tid;
 
+      // The owner deletes the restaurant, after its devices, codes, history and workspace.
+      allow delete: if signedIn() && resource.data.ownerUid == uid();
+
       // Owner: contact details. Owner and devices: usage numbers. Platform owner: everything.
       allow update: if isPlatformAdmin()
         || (isOwner(tid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'city', 'usage'])
@@ -78,6 +83,7 @@ service cloud.firestore {
       // The restaurant's workspace: only its owner and linked devices, only while access is on.
       match /state/{docId} {
         allow read, update: if member(tid) && hasAccess(tid);
+        allow delete: if isOwner(tid);
         allow create: if docId == 'main'
           && getAfter(/databases/$(database)/documents/tenants/$(tid)).data.ownerUid == uid()
           && getAfter(/databases/$(database)/documents/tenants/$(tid)).data.status == 'pending'
@@ -111,6 +117,7 @@ service cloud.firestore {
 
       match /events/{eventId} {
         allow read: if isPlatformAdmin() || isOwner(tid);
+        allow delete: if isOwner(tid);
         allow create: if isPlatformAdmin()
           || (byEmail() && getAfter(/databases/$(database)/documents/tenants/$(tid)).data.ownerUid == uid()
               && request.resource.data.action == 'Signed up');

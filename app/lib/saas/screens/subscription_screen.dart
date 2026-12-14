@@ -6,6 +6,7 @@ import '../../widgets/ui_kit.dart';
 import '../saas_models.dart';
 import '../saas_session.dart';
 import '../saas_ui.dart';
+import 'delete_account.dart';
 
 /// Owner only: plan, access date, restaurant details and linked staff devices.
 class SubscriptionScreen extends StatefulWidget {
@@ -200,6 +201,16 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
               )
             else
               PrimaryButton(label: 'Link a device', loading: _busy, onPressed: access == TenantAccess.active ? _newCode : null),
+            const SizedBox(height: 32),
+            Text('Danger zone', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              key: const ValueKey('delete-restaurant'),
+              style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+              icon: const Icon(Icons.delete_forever_outlined),
+              label: const Text('Delete restaurant and account'),
+              onPressed: () => deleteRestaurantAndAccount(context, session.service, tenant: tenant),
+            ),
           ],
         );
       },

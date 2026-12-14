@@ -1,4 +1,4 @@
-# Root .gitignore (Flutter project ka apna .gitignore app/ ke andar khud ban jata hai)
+# Root .gitignore (the Flutter project in app/ has its own as well)
 
 # ===== Flutter / Dart =====
 **/.dart_tool/
